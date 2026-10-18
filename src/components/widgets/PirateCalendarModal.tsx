@@ -132,11 +132,11 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.2 }}
-          className="relative w-[80%] max-h-[80vh] bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-[94%] sm:w-[88%] lg:w-[75%] max-w-4xl max-h-[85vh] bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           
-          <div className="p-4 bg-[var(--bg-card)] border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
+          <div className="p-5 bg-[var(--bg-card)] border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-[var(--bg-dark)] border border-[var(--border)] rounded-sm text-[var(--accent)]">
                 <Calendar className="w-5 h-5" />
@@ -169,7 +169,7 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-5 space-y-5">
             {selectedEvent ? (
               <div className="animate-in fade-in zoom-in-95 duration-200">
                 <button

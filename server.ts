@@ -14,7 +14,11 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&quot;/gi, "\"")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">");
+    .replace(/&gt;/gi, ">")
+    // Generic numeric character references (sotdb.gg uses these for decorative symbols, e.g.
+    // "FIRE SALE &#X29C9;") — a fixed named-entity list above will never cover every one of these.
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
 }
 
 // Single canonical identity key used everywhere a commendation/achievement name needs to be

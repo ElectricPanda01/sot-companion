@@ -4,6 +4,7 @@ import { PinnedAchievement, SotdbRewardItem } from "../../types";
 import AchievementIcon from "../ui/AchievementIcon";
 import { motion, AnimatePresence } from "motion/react";
 import { cachedFetch } from "../../utils/cache";
+import { decodeHtmlEntities as decodeHtml } from "../../utils/html";
 
 interface CommendationLightboxModalProps {
   item: PinnedAchievement | null;
@@ -105,11 +106,6 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
   };
   const badge = getFactionBadgeInfo(item.faction);
 
-  const decodeHtml = (text: string) => {
-    if (!text) return text;
-    return text.replace(/&#39;/gi, "'").replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/&#x27;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
-  };
-
   const combinedRewardItems: SotdbRewardItem[] = [];
   const seenNames = new Set<string>();
 
@@ -181,7 +177,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ duration: 0.2 }}
-          className="relative w-[80%] max-h-[80vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)]"
+          className="relative w-[94%] sm:w-[88%] lg:w-[70%] max-w-2xl max-h-[85vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)]"
           onClick={(e) => e.stopPropagation()}
         >
           

@@ -109,11 +109,11 @@ export const QuickInfoWidget: React.FC = () => {
             onClick={() => setIsOpen(false)}
           >
             <div
-              className="relative w-[80%] max-h-[80vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
+              className="relative w-[94%] sm:w-[88%] lg:w-[75%] max-w-4xl max-h-[85vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
               onClick={(e) => e.stopPropagation()}
             >
               
-              <div className="p-4 sm:p-5 border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
+              <div className="p-5 sm:p-6 border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
                 <div className="flex items-center gap-3">
                   {activeTopic !== "directory" ? (
                     <button
@@ -154,7 +154,7 @@ export const QuickInfoWidget: React.FC = () => {
                 </button>
               </div>
 
-              <div className="p-4 sm:p-6 space-y-6 flex-1 overflow-y-auto">
+              <div className="p-5 sm:p-7 space-y-7 flex-1 overflow-y-auto">
                 
                 {activeTopic === "directory" && (
                   <div className="space-y-4">

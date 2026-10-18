@@ -69,6 +69,7 @@ import { QuickInfoWidget } from "./components/widgets/QuickInfoWidget";
 import { CalendarWidgetButton } from "./components/widgets/CalendarWidgetButton";
 import { TimeAgo } from "./components/ui/TimeAgo";
 import { cachedFetch } from "./utils/cache";
+import { decodeHtmlEntities } from "./utils/html";
 
 const formatUtcTimeForTimezone = (utcHour: number, utcMin: number, tz: string) => {
   if (tz === "local") {
@@ -97,6 +98,37 @@ const isLegacyAchievement = (ach: { name: string; description?: string }) => {
   const name = ach.name.toLowerCase();
   const desc = (ach.description || "").toLowerCase();
   return name.includes("(legacy)") || name.includes("[legacy]") || desc.includes("legacy");
+};
+
+// navigator.clipboard is only available in "secure contexts" (HTTPS, or localhost) — it's
+// silently undefined when this app is accessed over plain HTTP from a NAS/LAN IP, which made
+// every "Copy" button a no-op with zero feedback. Falls back to the older execCommand trick,
+// which works in that case too.
+const copyTextToClipboard = async (text: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {
+    console.warn("navigator.clipboard.writeText failed, falling back:", e);
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const success = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return success;
+  } catch (e) {
+    console.warn("execCommand('copy') fallback failed:", e);
+    return false;
+  }
 };
 
 interface AddGoalFormProps {
@@ -370,6 +402,9 @@ export default function App() {
   const [pasteStatus, setPasteStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
+  // Shown when copyTextToClipboard fails entirely (very old browser, clipboard permission
+  // denied, etc.) so there's always a way to get the text out, even without a working clipboard.
+  const [manualCopyText, setManualCopyText] = useState<string | null>(null);
   const collapsedSections = trackerState.collapsedSections || {};
 
   const toggleSection = async (section: string) => {
@@ -1087,7 +1122,7 @@ export default function App() {
     setScreenshotOS(null);
   };
 
-        const executeShare = (type: string) => {
+        const executeShare = async (type: string) => {
     if (!shareSessionInfo) return;
     const { sessionData, duration } = shareSessionInfo;
     const dateStr = sessionData.timestamp ? new Date(sessionData.timestamp).toLocaleDateString() : new Date().toLocaleDateString();
@@ -1175,9 +1210,14 @@ export default function App() {
       }
     }
     
-    navigator.clipboard.writeText(text.trim());
-    alert(`Copied ${type} summary to clipboard!`);
-    setShareSessionInfo(null);
+    const success = await copyTextToClipboard(text.trim());
+    if (success) {
+      alert(`Copied ${type} summary to clipboard!`);
+      setShareSessionInfo(null);
+    } else {
+      alert(`Couldn't copy automatically — select and copy the text manually from the box below.`);
+      setManualCopyText(text.trim());
+    }
   };
   const handleUpdateSession = async (idx: number, updates: any, saveToServer: boolean = true) => {
     if (!trackerState.sessionHistory) return;
@@ -1607,7 +1647,7 @@ export default function App() {
       <div className="h-[2px] w-full bg-gradient-to-r from-[var(--accent)] via-yellow-600 to-[#4ee2ff]"></div>
 
       <header className="fixed top-0 left-0 right-0 z-50 bg-[var(--bg-app)]/95 backdrop-blur-md border-b border-[var(--border)] py-4 shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
-        <div className="w-full px-2 sm:px-4 flex items-center justify-between gap-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
 
           <div className="flex items-center justify-start gap-3.5 min-w-0">
             
@@ -1670,7 +1710,7 @@ export default function App() {
 
       <div className="h-[76px]"></div>
 
-      <div className="max-w-7xl mx-auto px-6 pt-3 pb-[104px] md:pb-[72px] space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-[104px] md:pb-[72px] space-y-7">
 
         <div className="space-y-4 mb-6">
           {syncStatus && !syncStatus.success && (
@@ -1713,7 +1753,7 @@ export default function App() {
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 20, opacity: 0 }}
-                className="relative w-[80%] max-h-[80vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
+                className="relative w-[94%] sm:w-[88%] lg:w-[75%] max-w-4xl max-h-[85vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
                 onClick={(e) => e.stopPropagation()}
               >
                 
@@ -2175,9 +2215,9 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <div className="grid grid-cols-1 min-[1400px]:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">
 
-          <div className="space-y-6 min-[1400px]:col-span-1">
+          <div className="space-y-6 lg:space-y-7 xl:col-span-1">
 
             <div className={`bg-[var(--bg-app)] border border-[var(--border)] rounded-sm shadow-md flex flex-col overflow-hidden transition-opacity duration-300 ${collapsedSections['dailyLog'] ? 'opacity-40 hover:opacity-100' : 'opacity-100'}`}>
               <div 
@@ -2206,8 +2246,8 @@ export default function App() {
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden"
                   >
-                    <div className="p-4 space-y-4">
-                
+                    <div className="p-5 space-y-5">
+
                 <AddGoalForm onAddGoal={handleAddGoalDirect} />
 
                 <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
@@ -2342,9 +2382,9 @@ export default function App() {
                       exit={{ height: 0, opacity: 0 }}
                       className="overflow-hidden"
                     >
-                      <div className="p-3 space-y-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                      <div className="p-4 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Treasure Sold
                       </span>
@@ -2353,7 +2393,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Provisions Eaten
                       </span>
@@ -2362,7 +2402,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Repairs Made
                       </span>
@@ -2371,7 +2411,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Traps Disarmed
                       </span>
@@ -2380,7 +2420,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Skeletons Killed
                       </span>
@@ -2389,7 +2429,7 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-2 rounded-sm text-center">
+                    <div className="bg-[var(--bg-card)]/40 border border-[var(--border)] p-3 rounded-sm text-center">
                       <span className="text-sm sm:text-base uppercase tracking-wider text-[var(--text-muted)]/80 font-mono block">
                         Enemy Mimicked
                       </span>
@@ -2411,7 +2451,7 @@ export default function App() {
 
           </div>
 
-          <div className="min-[1400px]:col-span-2 space-y-6">
+          <div className="xl:col-span-2 space-y-6 lg:space-y-7">
 
             <div className={`bg-[var(--bg-app)] border rounded-sm shadow-md overflow-hidden transition-all duration-500 ${
               ledgerReset.isWeekAway 
@@ -2448,7 +2488,7 @@ export default function App() {
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden"
                   >
-                    <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {sotData?.factions.filter(f => f.id !== 'bilge_rats' && f.id !== 'guilds' && f.name.toLowerCase() !== 'guilds').map((fac) => {
                   let displayLevel = fac.level;
                   let displayDistinction = fac.distinction || 0;
@@ -2590,7 +2630,7 @@ export default function App() {
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden"
                   >
-                    <div className="p-4">
+                    <div className="p-5">
                 {trackerState.pinnedAchievements.length === 0 ? (
                   <div className="text-center py-10 bg-[var(--bg-dark)]/30 border border-[var(--border)] border-dashed rounded-sm text-[var(--text-muted)]/80 space-y-2">
                     <Pin className="w-6 h-6 mx-auto opacity-35 text-[var(--accent)]" />
@@ -2600,7 +2640,7 @@ export default function App() {
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {(() => {
                       const seenPinned = new Set<string>();
                       return trackerState.pinnedAchievements.filter((ach) => {
@@ -2638,7 +2678,7 @@ export default function App() {
                         <div
                         key={ach.id}
                         onClick={() => setSelectedCommendationModal(ach)}
-                        className="p-3.5 rounded-sm border transition cursor-pointer group/card bg-[var(--bg-app)] border-[var(--accent)]/60 shadow-inner hover:border-[var(--accent)]"
+                        className="p-4 rounded-sm border transition cursor-pointer group/card bg-[var(--bg-app)] border-[var(--accent)]/60 shadow-inner hover:border-[var(--accent)]"
                       >
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex gap-3 items-start flex-1 min-w-0">
@@ -2659,7 +2699,7 @@ export default function App() {
                                   </span>
                                 );
                               })()}
-                              <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={ach.name}>
+                              <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={decodeHtmlEntities(ach.name)}>
                                 <a
                                   href={`https://sotdb.gg/search/?q=${encodeURIComponent(ach.name).replace(/%20/g, "+")}`}
                                   target="_blank"
@@ -2669,12 +2709,12 @@ export default function App() {
                                   title="View on SoTDB.gg"
                                 >
                                   <span className="border-b border-dashed border-transparent group-hover:border-[var(--accent)] truncate">
-                                    {ach.name}
+                                    {decodeHtmlEntities(ach.name)}
                                   </span>
                                   <ExternalLink className="w-3 h-3 text-[var(--text-muted)]/80 group-hover:text-[var(--accent)] transition-colors shrink-0" />
                                 </a>
                               </h4>
-                              <p className="text-base text-[var(--text-muted)] leading-normal truncate">{ach.description}</p>
+                              <p className="text-base text-[var(--text-muted)] leading-normal truncate">{decodeHtmlEntities(ach.description)}</p>
                             </div>
                           </div>
                           <button
@@ -2733,7 +2773,7 @@ export default function App() {
         
         <div className="fixed bottom-0 left-0 right-0 w-full z-[60] pointer-events-none flex flex-col justify-end">
           
-          <div className="w-full px-2 sm:px-4 mb-4 sm:mb-6 flex justify-between items-end">
+          <div className="w-full px-4 sm:px-6 lg:px-8 mb-4 sm:mb-6 flex justify-between items-end">
           <div className="pointer-events-auto flex flex-col items-start gap-3 max-w-xs">
             
             <CalendarWidgetButton
@@ -2903,7 +2943,7 @@ export default function App() {
         </div>
 
         <footer className="pointer-events-auto w-full bg-[var(--bg-app)]/95 backdrop-blur-md border-t border-[var(--border)] shadow-[0_-4px_12px_rgba(0,0,0,0.4)] h-auto min-h-[56px] py-3 sm:py-0 flex items-center">
-          <div className="w-full h-full px-2 sm:px-4 grid grid-cols-1 sm:grid-cols-3 gap-y-2 items-center text-[var(--text-muted)]/80 font-mono text-sm sm:text-sm md:text-base">
+          <div className="w-full h-full px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-3 gap-y-2 items-center text-[var(--text-muted)]/80 font-mono text-sm sm:text-sm md:text-base">
           
           <div className="flex justify-center sm:justify-start">
             <div className="flex items-center">
@@ -3174,11 +3214,15 @@ export default function App() {
 
                     <div className="pt-2">
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           const code = `javascript:(_=>{const epl=["achievements","balance","captaincy","chest","flameheart","overview","piratelord","reputation","seasons-progress"];const base="https://www.seaofthieves.com/profile/overview";const lm=window.location.href.match(/^https:\\/\\/www\\.seaofthieves\\.com\\/(?:([a-zA-Z\\-_]+)\\/)?profile\\/overview/);if(!lm){if(confirm(\`You are not on the Sea of Thieves profile page!\\nPress OK to visit \${base}\`)){window.location.href=base;}return;}try{window.__gt||=document.querySelector(".pirate-balance__gamertag")?.textContent||document.querySelector(".username")?.textContent||"Pirate";}catch(e){console.error(e);alert("Cannot find gamertag. Are you logged in?");return;}const avatarImg=document.querySelector(".pirate-balance__avatar img")||document.querySelector(".avatar img")||document.querySelector("img[alt*='avatar']");const avatarUrl=avatarImg?avatarImg.getAttribute("src"):"";let i=0;const data={v:2,gamertag:window.__gt,avatarUrl};if(lm[1]){data.locale=lm[1];}const status=document.createElement("div");status.style="position:fixed;top:10%;left:50%;transform:translateX(-50%);width:450px;background:var(--bg-app);border:2px solid var(--accent);color:white;padding:25px;z-index:999999;font-family:sans-serif;border-radius:4px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.8);line-height:1.5;";status.innerHTML=\`<h2 style="color:var(--accent);margin:0 0 10px 0;font-size:18px;font-family:monospace;letter-spacing:1px;">SEA OF THIEVES SYNC</h2><div id="sync-msg" style="font-size:13px;color:#cbd5e1;">Loading pirate profile data (0/\${epl.length})...</div>\`;document.body.appendChild(status);const msgDiv=document.getElementById("sync-msg");Promise.all(epl.map(ep=>{return fetch(\`https://www.seaofthieves.com/api/\${ep.includes("/")?ep:\`profilev2/\${ep}\`}?_=\${Date.now()}\`,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(r)).then(j=>{data[ep]=j;i+=1;msgDiv.textContent=\`Loading pirate profile data (\${i}/\${epl.length})...\`;})})).then(()=>{msgDiv.innerHTML=\`<div style="color:#10b981;font-weight:bold;margin-bottom:12px;font-size:14px;">✓ PROFILE DATA EXTRACTED!</div><div id="sync-status" style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">Sending to companion tracker...</div>\`;fetch("${window.location.origin}/api/import-profile",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}).then(res=>{if(!res.ok)throw new Error("Network response was not ok");document.getElementById("sync-status").innerHTML="<span style='color:#10b981;font-weight:bold;'>✓ SUCCESSFULLY SYNCED!</span><br>Closing in 2 seconds...";setTimeout(()=>{status.remove();},2000);}).catch(err=>{console.error(err);document.getElementById("sync-status").innerHTML=\`<span style='color:#ef4444;font-weight:bold;'>Failed to send to companion tracker</span><br><br><textarea id="sot-json-output" readonly style="width:100%;height:120px;background:var(--bg-dark);border:1px solid var(--border);color:#a7f3d0;font-family:monospace;font-size:10px;padding:8px;border-radius:2px;box-sizing:border-box;resize:none;margin-bottom:12px;"></textarea><button id="sot-copy-btn" style="background:var(--accent);color:var(--bg-dark);border:none;padding:8px 16px;font-weight:bold;font-family:monospace;border-radius:2px;cursor:pointer;font-size:12px;width:100%;text-transform:uppercase;box-sizing:border-box;">Copy Profile JSON</button>\`;const ta=document.getElementById("sot-json-output");ta.value=JSON.stringify(data);const copyBtn=document.getElementById("sot-copy-btn");copyBtn.onclick=()=>{ta.select();document.execCommand("copy");copyBtn.textContent="✓ COPIED TO CLIPBOARD!";copyBtn.style.background="#10b981";copyBtn.style.color="white";};});setTimeout(()=>status.innerHTML+=\`<button id="sot-close-btn" style="background:transparent;color:#94a3b8;border:none;margin-top:10px;cursor:pointer;font-size:11px;text-decoration:underline;display:block;margin-left:auto;margin-right:auto;">Close</button>\`, 500);document.addEventListener('click',e=>{if(e.target&&e.target.id==='sot-close-btn')status.remove()});}).catch(err=>{console.error(err);msgDiv.innerHTML=\`<span style="color:#ef4444;font-weight:bold;">Failed to query Sea of Thieves API!</span><br><br><span style="font-size:11px;color:#94a3b8;">Are you sure you are logged into your Sea of Thieves profile at seaofthieves.com and have an active session?</span><br><br><button id="sot-close-btn-err" style="background:var(--border);color:white;border:none;padding:5px 10px;cursor:pointer;font-family:monospace;border-radius:2px;margin-top:10px;">Close</button>\`;document.addEventListener('click',e=>{if(e.target&&e.target.id==='sot-close-btn-err')status.remove()});});})()`;
-                          navigator.clipboard.writeText(code);
-                          setCopiedBookmarklet(true);
-                          setTimeout(() => setCopiedBookmarklet(false), 3000);
+                          const success = await copyTextToClipboard(code);
+                          if (success) {
+                            setCopiedBookmarklet(true);
+                            setTimeout(() => setCopiedBookmarklet(false), 3000);
+                          } else {
+                            setManualCopyText(code);
+                          }
                         }}
                         className="w-full bg-[var(--bg-app)] hover:bg-[var(--border-hover)] text-[var(--accent)] border border-[var(--accent)]/30 hover:border-[var(--accent)] px-4 py-2.5 rounded-sm text-base font-bold font-mono tracking-wide uppercase transition cursor-pointer flex items-center justify-center gap-1.5"
                       >
@@ -3277,6 +3321,46 @@ export default function App() {
                   className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-500 text-white transition rounded-sm text-base font-bold uppercase tracking-wide cursor-pointer"
                 >
                   Confirm
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {manualCopyText !== null && (
+          <div
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+            onClick={() => setManualCopyText(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[var(--bg-app)] border border-[var(--border)] rounded-sm shadow-2xl p-6 max-w-lg w-full space-y-4"
+            >
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-[var(--text-main)] uppercase font-mono tracking-widest">Copy Manually</h3>
+                <p className="text-base text-[var(--text-muted)]">
+                  Your browser blocked automatic clipboard access (common when this app is served over plain HTTP, e.g. a NAS IP). Select the text below and copy it yourself (Ctrl/Cmd+C).
+                </p>
+              </div>
+              <textarea
+                readOnly
+                value={manualCopyText}
+                onFocus={(e) => e.currentTarget.select()}
+                autoFocus
+                rows={6}
+                className="w-full bg-[var(--bg-dark)] border border-[var(--border)] rounded-sm p-2 text-sm text-[var(--text-main)]/90 font-mono focus:outline-none focus:border-[var(--accent)] resize-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setManualCopyText(null)}
+                  className="px-4 py-2 bg-[var(--border)] hover:bg-[var(--border-hover)] text-[var(--text-main)] transition rounded-sm text-base font-bold uppercase tracking-wide cursor-pointer"
+                >
+                  Close
                 </button>
               </div>
             </motion.div>

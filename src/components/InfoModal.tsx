@@ -106,11 +106,11 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
       onClick={onClose}
     >
       <div 
-        className="relative w-[80%] max-h-[80vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
+        className="relative w-[94%] sm:w-[88%] lg:w-[75%] max-w-4xl max-h-[85vh] flex flex-col bg-[var(--bg-app)] border border-[var(--border-hover)] rounded-md shadow-2xl overflow-hidden font-sans text-[var(--text-main)] cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
 
-        <div className="p-4 sm:p-5 border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
+        <div className="p-5 sm:p-6 border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-[var(--bg-card)] border border-[var(--border)] rounded-sm">
               <Info className="w-5 h-5 text-[var(--text-main)]" />
@@ -130,7 +130,7 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
           </button>
         </div>
 
-        <div className="p-4 sm:p-6 space-y-6 flex-1 overflow-y-auto">
+        <div className="p-5 sm:p-7 space-y-7 flex-1 overflow-y-auto">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 shrink-0">
           {[
             { id: "ledgers", label: "Ledgers", icon: Compass, color: "text-warning" },

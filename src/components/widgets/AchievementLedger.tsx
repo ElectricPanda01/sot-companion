@@ -6,6 +6,7 @@ import SingleSelectDropdown from "../ui/SingleSelectDropdown";
 import AchievementIcon from "../ui/AchievementIcon";
 import { CommendationLightboxModal } from "./CommendationLightboxModal";
 import { motion, AnimatePresence } from "motion/react";
+import { decodeHtmlEntities } from "../../utils/html";
 
 export interface AchievementLedgerProps {
   sotData: SotProfileData | null;
@@ -134,10 +135,6 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     return (sotData?.achievements || []).some(a => (a.faction || "").toLowerCase().replace(/[^a-z0-9]/g, "").includes("creatorcrew"));
   }, [sotData?.achievements]);
 
-  const decodeHtml = (text: string) => {
-    if (!text) return text;
-    return text.replace(/&#39;/gi, "'").replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/&#x27;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
-  };
 
   const isLegacyAchievement = (ach: { name: string; description?: string }) => {
     const name = ach.name.toLowerCase();
@@ -453,10 +450,10 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
             exit={{ height: 0, opacity: 0, overflow: "hidden" }}
             className=""
           >
-            <div className="p-4 sm:p-6 space-y-6">
+            <div className="p-5 sm:p-7 space-y-7">
               
-              <div className="flex flex-col gap-3 p-4 bg-[var(--bg-card)] border border-[var(--border)] rounded-sm shadow-sm w-full">
-                <div className="flex flex-col md:flex-row gap-3 w-full">
+              <div className="flex flex-col gap-4 p-5 bg-[var(--bg-card)] border border-[var(--border)] rounded-sm shadow-sm w-full">
+                <div className="flex flex-col md:flex-row gap-4 w-full">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
                     <input 
@@ -484,7 +481,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 w-full">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
                   <MultiSelectDropdown
                     label="Category Filters"
                     options={[
@@ -577,7 +574,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 min-[1024px]:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 min-[1024px]:grid-cols-3 gap-4">
                   {filteredAndSortedAchievements.slice(0, showLimit).map((ach) => {
                     const isPinned = pinnedIds.has(ach.id);
                     const currentProgress = ach.progress ?? 0;
@@ -596,7 +593,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                       <div
                         key={ach.id}
                         onClick={() => setSelectedLightboxItem(ach)}
-                        className={`p-3.5 rounded-sm border transition cursor-pointer group/card ${
+                        className={`p-4 rounded-sm border transition cursor-pointer group/card ${
                           isPinned
                             ? "bg-[var(--bg-app)] border-[var(--accent)]/60 shadow-inner hover:border-[var(--accent)]"
                             : "bg-[var(--bg-app)] border-[var(--border)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-card)]/50"
@@ -633,7 +630,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                                   </span>
                                 );
                               })()}
-                              <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={ach.name}>
+                              <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={decodeHtmlEntities(ach.name)}>
                                 <a
                                   href={`https://sotdb.gg/commendation/${ach.id}`}
                                   target="_blank"
@@ -643,12 +640,12 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                                   title="View on SoTDB.gg"
                                 >
                                   <span className="border-b border-dashed border-transparent group-hover:border-[var(--accent)] truncate">
-                                    {ach.name}
+                                    {decodeHtmlEntities(ach.name)}
                                   </span>
                                   <ExternalLink className="w-3 h-3 text-[var(--text-muted)]/80 group-hover:text-[var(--accent)] transition-colors shrink-0" />
                                 </a>
                               </h4>
-                              <p className="text-base text-[var(--text-muted)] leading-normal truncate">{ach.description}</p>
+                              <p className="text-base text-[var(--text-muted)] leading-normal truncate">{decodeHtmlEntities(ach.description)}</p>
                             </div>
                           </div>
                           <button
