@@ -1,0 +1,13 @@
+services:
+  sot-companion:
+    build: .
+    container_name: sot-companion
+    restart: unless-stopped
+    ports:
+      - "5070:5070"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=production
+      - TZ=Etc/UTC
+      - PORT=5070
