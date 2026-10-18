@@ -12,6 +12,11 @@ interface CommendationLightboxModalProps {
   onClose: () => void;
   onTogglePin: (item: PinnedAchievement) => void;
   onSubCategoryClick?: (subCategory: string) => void;
+  // Called when this lookup finds multi-grade data that the card didn't already have — the bulk
+  // startup crawl can miss commendations, leaving the card's maxProgress wrong (e.g. "47/1")
+  // until the next full sync re-reads the now-populated server cache. Triggering a quiet re-sync
+  // here closes that gap immediately instead of leaving the card stale.
+  onRewardsDiscovered?: () => void;
 }
 
 export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps> = ({
@@ -19,7 +24,8 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
   isPinned,
   onClose,
   onTogglePin,
-  onSubCategoryClick
+  onSubCategoryClick,
+  onRewardsDiscovered
 }) => {
   const [sotdbData, setSotdbData] = useState<{
     rewardItems?: SotdbRewardItem[];
@@ -48,7 +54,9 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
     let isMounted = true;
     setSotdbData({ loading: true });
 
-    cachedFetch(`/api/sotdb/rewards?q=${encodeURIComponent(item.name)}`, 86400000)
+    const hadMultiGrade = (item.grades?.length || 0) >= 2;
+
+    cachedFetch(`/api/sotdb/rewards?q=${encodeURIComponent(item.name)}`, 3600000)
       .then((data) => {
         if (isMounted && data.success && data.data) {
           setSotdbData({
@@ -57,6 +65,10 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
             description: data.data.description,
             loading: false
           });
+          const foundMultiGrade = (data.data.grades?.length || 0) >= 2;
+          if (foundMultiGrade && !hadMultiGrade) {
+            onRewardsDiscovered?.();
+          }
         } else if (isMounted) {
           setSotdbData({ loading: false });
         }
@@ -332,6 +344,34 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
               
             </div>
 
+            {displayGrades && displayGrades.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-base font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Commendation Grades
+                </span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border)] p-3 rounded-sm space-y-1.5 font-mono text-base">
+                  {displayGrades.map((g: any, idx: number) => {
+                    const req = parseInt(String(g.requirement).replace(/,/g, ""));
+                    const isGradeCompleted = isCompleted || (!isNaN(req) && currentProgress >= req);
+                    const remainingTasks = !isNaN(req) && req > currentProgress ? req - currentProgress : 0;
+                    return (
+                      <div key={idx} className={`flex justify-between items-center ${isGradeCompleted ? 'opacity-50 line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`font-bold ${isGradeCompleted ? '' : 'text-[var(--accent)]'}`}>{g.name}</span>
+                          {!isGradeCompleted && remainingTasks > 0 && (
+                            <span className="text-sm font-mono text-amber-400 bg-amber-400/10 px-1.5 rounded-sm border border-amber-400/20">
+                              {remainingTasks} left
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[var(--text-muted)] font-bold">{g.requirement} total</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-base font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
@@ -361,8 +401,8 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                   </div>
                 </div>
                 <span className={`text-base font-mono font-bold px-2 py-0.5 rounded border uppercase shrink-0 ${
-                  isCompleted 
-                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" 
+                  isCompleted
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                     : "bg-amber-500/15 text-amber-400 border-amber-500/30"
                 }`}>
                   {isCompleted ? "Unlocked" : "Locked"}
@@ -438,34 +478,6 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                 </div>
               )}
             </div>
-
-            {displayGrades && displayGrades.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-base font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Commendation Grades
-                </span>
-                <div className="bg-[var(--bg-card)] border border-[var(--border)] p-3 rounded-sm space-y-1.5 font-mono text-base">
-                  {displayGrades.map((g: any, idx: number) => {
-                    const req = parseInt(String(g.requirement).replace(/,/g, ""));
-                    const isGradeCompleted = isCompleted || (!isNaN(req) && currentProgress >= req);
-                    const remainingTasks = !isNaN(req) && req > currentProgress ? req - currentProgress : 0;
-                    return (
-                      <div key={idx} className={`flex justify-between items-center ${isGradeCompleted ? 'opacity-50 line-through text-[var(--text-muted)]' : 'text-[var(--text-main)]'}`}>
-                        <div className="flex items-center gap-2">
-                          <span className={`font-bold ${isGradeCompleted ? '' : 'text-[var(--accent)]'}`}>{g.name}</span>
-                          {!isGradeCompleted && remainingTasks > 0 && (
-                            <span className="text-sm font-mono text-amber-400 bg-amber-400/10 px-1.5 rounded-sm border border-amber-400/20">
-                              {remainingTasks} left
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[var(--text-muted)] font-bold">{g.requirement} total</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-3">
               {item.isCommendation && (

@@ -2763,14 +2763,15 @@ export default function App() {
           </div>
         </div>
 
-        <AchievementLedger 
-          sotData={sotData} 
-          trackerState={trackerState} 
-          collapsedSections={collapsedSections} 
-          toggleSection={toggleSection} 
-          togglePinAchievement={handleTogglePinAchievement} 
+        <AchievementLedger
+          sotData={sotData}
+          trackerState={trackerState}
+          collapsedSections={collapsedSections}
+          toggleSection={toggleSection}
+          togglePinAchievement={handleTogglePinAchievement}
+          onRewardsDiscovered={() => syncSotProfile(true)}
         />
-        
+
         <div className="fixed bottom-0 left-0 right-0 w-full z-[60] pointer-events-none flex flex-col justify-end">
           
           <div className="w-full px-4 sm:px-6 lg:px-8 mb-4 sm:mb-6 flex justify-between items-end">
@@ -3525,6 +3526,7 @@ export default function App() {
           isPinned={true}
           onClose={() => setSelectedCommendationModal(null)}
           onTogglePin={(item) => handleTogglePinAchievement(item)}
+          onRewardsDiscovered={() => syncSotProfile(true)}
         />
       )}
 

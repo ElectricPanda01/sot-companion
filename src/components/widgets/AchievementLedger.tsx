@@ -15,9 +15,10 @@ export interface AchievementLedgerProps {
   toggleSection: (key: string) => void;
   togglePinAchievement: (ach: any, faction?: string) => void;
   updateTrackerState?: (updates: Partial<TrackerState>) => void;
+  onRewardsDiscovered?: () => void;
 }
 
-export default function AchievementLedger({ sotData, trackerState, collapsedSections, toggleSection, togglePinAchievement, updateTrackerState }: AchievementLedgerProps) {
+export default function AchievementLedger({ sotData, trackerState, collapsedSections, toggleSection, togglePinAchievement, updateTrackerState, onRewardsDiscovered }: AchievementLedgerProps) {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFactions, setSelectedFactions] = useState<string[]>([]);
@@ -632,7 +633,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                               })()}
                               <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={decodeHtmlEntities(ach.name)}>
                                 <a
-                                  href={`https://sotdb.gg/commendation/${ach.id}`}
+                                  href={`https://sotdb.gg/search/?q=${encodeURIComponent(ach.name).replace(/%20/g, "+")}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   onClick={(e) => e.stopPropagation()}
@@ -700,6 +701,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
           isPinned={pinnedIds.has(selectedLightboxItem.id)}
           onClose={() => setSelectedLightboxItem(null)}
           onTogglePin={(item) => togglePinAchievement(item)}
+          onRewardsDiscovered={onRewardsDiscovered}
         />
       )}
     </section>
