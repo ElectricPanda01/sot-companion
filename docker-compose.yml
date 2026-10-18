@@ -6,7 +6,7 @@ services:
     ports:
       - "5070:5070"
     volumes:
-      - /volume1/docker/sot-companion/data:/app/data
+      - ./data:/app/data
     environment:
       - NODE_ENV=production
       - TZ=Etc/UTC

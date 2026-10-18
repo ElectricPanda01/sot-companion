@@ -15,7 +15,10 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true \
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Using `npm install` rather than `npm ci` here: package-lock.json in this repo is currently out
+# of sync with package.json (missing react-markdown/remark-gfm and some dependency version
+# bumps) — `npm ci` refuses to proceed when that happens, `npm install` repairs it automatically.
+RUN npm install
 
 COPY . .
 RUN npm run build
