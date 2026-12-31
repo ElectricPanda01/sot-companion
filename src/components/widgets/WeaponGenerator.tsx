@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Target, Crosshair, Zap, Sword, Dices, HelpCircle } from 'lucide-react';
 
@@ -20,10 +20,9 @@ export const WeaponGenerator: React.FC = () => {
   const [tempWeapon1, setTempWeapon1] = useState<typeof WEAPONS[0] | null>(null);
   const [tempWeapon2, setTempWeapon2] = useState<typeof WEAPONS[0] | null>(null);
 
-  useEffect(() => {
-    return () => {
-      
-    };
+  const spinRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => () => {
+    if (spinRef.current) clearInterval(spinRef.current);
   }, []);
 
   const generateWeapons = () => {
@@ -31,13 +30,17 @@ export const WeaponGenerator: React.FC = () => {
     setIsSpinning(true);
     setSelectedWeapons(null);
 
-    const shuffled = [...WEAPONS].sort(() => 0.5 - Math.random());
-    const picked: [typeof WEAPONS[0], typeof WEAPONS[0]] = [shuffled[0], shuffled[1]];
+    // Unbiased pick of two different weapons (sort-with-random is not a fair shuffle).
+    const first = Math.floor(Math.random() * WEAPONS.length);
+    let second = Math.floor(Math.random() * (WEAPONS.length - 1));
+    if (second >= first) second++;
+    const picked: [typeof WEAPONS[0], typeof WEAPONS[0]] = [WEAPONS[first], WEAPONS[second]];
     
     let cycles = 0;
     const maxCycles = 15; 
     const intervalTime = 120; 
     
+    if (spinRef.current) clearInterval(spinRef.current);
     const intervalId = setInterval(() => {
       setTempWeapon1(WEAPONS[Math.floor(Math.random() * WEAPONS.length)]);
       setTempWeapon2(WEAPONS[Math.floor(Math.random() * WEAPONS.length)]);
@@ -45,10 +48,12 @@ export const WeaponGenerator: React.FC = () => {
       
       if (cycles >= maxCycles) {
         clearInterval(intervalId);
+        spinRef.current = null;
         setSelectedWeapons(picked);
         setIsSpinning(false);
       }
     }, intervalTime);
+    spinRef.current = intervalId;
   };
 
   const renderWeaponSlot = (weapon: typeof WEAPONS[0] | null, isFinal: boolean) => {

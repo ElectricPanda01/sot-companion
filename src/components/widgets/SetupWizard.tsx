@@ -1,52 +1,51 @@
-import React, { useState, useEffect } from "react";
-import { Anchor, Compass, CheckCircle2, Loader2, Play, Calendar, Flame, Timer, Coins, Activity, AlertTriangle } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { api } from "../../api/client";
+import { useBodyScrollLock } from "../../hooks/common";
+import type { EventLog, TrackerState } from "../../types";
+import { Anchor, Compass, CheckCircle2, Play, Calendar, Flame, Timer, Coins, Activity, AlertTriangle } from "lucide-react";
 
 interface SetupWizardProps {
   currentTheme?: string;
   setCurrentTheme?: (theme: string) => void;
-  onComplete: (opts?: { skipped?: boolean }) => void;
+  onComplete: (opts?: { skipped?: boolean }) => void | Promise<void>;
   triggerDataReload: () => Promise<void>;
-  updateTrackerState: (updates: any) => void;
-  onSaveLog?: (log: any) => void;
+  updateTrackerState: (updates: Partial<TrackerState>) => void;
+  onSaveLog?: (log: EventLog) => void;
 }
+
+const LOADING_TEXTS = [
+  "Consulting the Pirate Lord...",
+  "Counting your hoarded gold...",
+  "Dodging the Kraken...",
+  "Interrogating a captured skeleton...",
+  "Raising the Emissary flag...",
+  "Fetching the latest tall tales...",
+  "Negotiating with the Merchant Alliance...",
+  "Scanning the horizon for Reapers..."
+];
 
 export function SetupWizard({ onComplete, triggerDataReload, updateTrackerState, currentTheme, setCurrentTheme, onSaveLog }: SetupWizardProps) {
   const [step, setStep] = useState(1);
   const [syncInterval, setSyncInterval] = useState<number | "disabled">(5);
-  const [hideUnknown, setHideUnknown] = useState(false);
   
   const [isStartingSync, setIsStartingSync] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "starting" | "waiting" | "success" | "timeout">("idle");
   const [errorMessage, setErrorMessage] = useState("");
-  const [pollIntervalId, setPollIntervalId] = useState<NodeJS.Timeout | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [funLoadingText, setFunLoadingText] = useState("Consulting the Pirate Lord...");
 
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, []);
+  useBodyScrollLock(true);
 
-  const loadingTexts = [
-    "Consulting the Pirate Lord...",
-    "Counting your hoarded gold...",
-    "Dodging the Kraken...",
-    "Interrogating a captured skeleton...",
-    "Raising the Emissary flag...",
-    "Fetching the latest tall tales...",
-    "Negotiating with the Merchant Alliance...",
-    "Scanning the horizon for Reapers..."
-  ];
+
 
   useEffect(() => {
-    let textInterval: NodeJS.Timeout;
+    let textInterval: ReturnType<typeof setInterval> | undefined;
     if (syncStatus === "starting") {
       let idx = 0;
       textInterval = setInterval(() => {
-        idx = (idx + 1) % loadingTexts.length;
-        setFunLoadingText(loadingTexts[idx]);
+        idx = (idx + 1) % LOADING_TEXTS.length;
+        setFunLoadingText(LOADING_TEXTS[idx]);
       }, 3500);
     } else if (syncStatus === "waiting") {
       setFunLoadingText("Nearly there! Just a few more seconds...");
@@ -54,75 +53,68 @@ export function SetupWizard({ onComplete, triggerDataReload, updateTrackerState,
     return () => clearInterval(textInterval);
   }, [syncStatus]);
 
+  const stopPolling = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
+  };
+
   const startAutoSync = async () => {
     setIsStartingSync(true);
     setSyncStatus("starting");
     setErrorMessage("");
     try {
       if (syncInterval !== "disabled") {
-        await fetch("/api/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ autoSync: { autoStart: true, intervalMinutes: syncInterval } })
-        });
+        await api.saveSettings({ autoSync: { autoStart: true, intervalMinutes: syncInterval } });
       }
 
-      const defaultStatuses: string[] = [];
-      updateTrackerState({
-        defaultLedgerFilters: {
-          statuses: defaultStatuses
-        }
+      updateTrackerState({ defaultLedgerFilters: { statuses: [] } });
+      onSaveLog?.({
+        id: `log_${Date.now()}`,
+        eventName: `Auto-sync interval configured to ${syncInterval === "disabled" ? "Disabled" : `${syncInterval} minutes`}.`,
+        crewSize: 0,
+        durationSeconds: 0,
+        notes: "",
+        timestamp: new Date().toISOString(),
       });
-      if (onSaveLog) {
-        onSaveLog({
-          id: Date.now().toString(),
-          eventName: `Auto-sync interval configured to ${syncInterval === "disabled" ? "Disabled" : syncInterval + " minutes"}.`,
-          timestamp: new Date().toISOString()
-        });
-      }
 
-      const res = await fetch("/api/auto-sync/start", { method: "POST" });
-      const data = await res.json();
-      
+      const data = await api.startAutoSync();
       if (data.status === "started" || data.status === "already_running") {
         setSyncStatus("waiting");
-
         const startTime = Date.now();
-        const id = setInterval(async () => {
+        let checking = false;
+        stopPolling();
+        pollRef.current = setInterval(async () => {
+          if (checking) return; // never overlap status requests
+          checking = true;
           try {
-            const statusRes = await fetch("/api/auto-sync/status");
-            const statusData = await statusRes.json();
-            
-            if (statusData.lastSyncedAt) {
-              clearInterval(id);
+            const status = await api.autoSyncStatus();
+            if (status.lastSyncedAt) {
+              stopPolling();
               setSyncStatus("success");
               await triggerDataReload();
-            } else if (Date.now() - startTime > 360000) { 
-              clearInterval(id);
+            } else if (Date.now() - startTime > 360000) {
+              stopPolling();
               setSyncStatus("timeout");
             }
           } catch (e) {
             console.error(e);
+          } finally {
+            checking = false;
           }
         }, 5000);
-        setPollIntervalId(id);
       } else {
         setSyncStatus("idle");
         setErrorMessage(data.message || "Failed to start auto-sync");
       }
-    } catch (e: any) {
+    } catch (e) {
       setSyncStatus("idle");
-      setErrorMessage(e.message || "Network error");
+      setErrorMessage((e as Error).message || "Network error");
     } finally {
       setIsStartingSync(false);
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (pollIntervalId) clearInterval(pollIntervalId);
-    };
-  }, [pollIntervalId]);
+  useEffect(() => stopPolling, []);
 
   return (
     <div id="setup-wizard-root" className="fixed inset-0 z-[9999] flex items-center justify-center bg-[var(--bg-app)]/95 backdrop-blur-md p-4 overflow-y-auto">
@@ -374,7 +366,7 @@ export function SetupWizard({ onComplete, triggerDataReload, updateTrackerState,
                     <AlertTriangle className="w-16 h-16" />
                     <div>
                       <p className="font-bold font-mono uppercase tracking-widest text-xl text-red-400">Sync Timed Out</p>
-                      <p className="text-red-500/70 text-sm mt-1 max-w-sm">We couldn't confirm the sync within 2 minutes. The browser might be stuck or waiting for login. Note: You have up to 5 minutes to log in.</p>
+                      <p className="text-red-500/70 text-sm mt-1 max-w-sm">We couldn't confirm the sync within 6 minutes. The browser might be stuck or waiting for login. Note: You have up to 5 minutes to log in.</p>
                     </div>
                     <button
                       onClick={() => setSyncStatus("idle")}
@@ -406,9 +398,10 @@ export function SetupWizard({ onComplete, triggerDataReload, updateTrackerState,
                   Back
                 </button>
                 <button 
-                  onClick={() => {
-                    onComplete();
-                    setTimeout(() => window.location.reload(), 100);
+                  onClick={async () => {
+                    // Completing updates the dashboard in place; no page reload (which used to
+                    // cancel the pending save and make the wizard reappear).
+                    await onComplete();
                   }}
                   disabled={syncStatus !== "success"}
                   className="bg-[var(--accent)] text-[var(--bg-dark)] px-8 py-3 rounded-sm font-black font-mono uppercase tracking-widest hover:bg-[var(--accent)]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

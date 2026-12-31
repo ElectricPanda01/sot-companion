@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { DataCachePanel } from "./widgets/DataCachePanel";
+import { useBodyScrollLock, useEscapeKey } from "../hooks/common";
+import { formatUtcHour, GOLD_RUSH_TIMEZONES, normalizeTimezone } from "../utils/goldRush";
 
 import { 
   X, 
@@ -8,12 +11,8 @@ import {
   Sparkles, 
   Info, 
   AlertTriangle, 
-  ShieldCheck, 
-  ExternalLink,
-  ChevronRight,
-  HelpCircle,
+  ShieldCheck,
   Coins,
-  ScrollText,
   Database
 } from "lucide-react";
 
@@ -24,75 +23,23 @@ interface InfoModalProps {
   onSetGoldRushTimezone: (tz: string) => void;
 }
 
-const formatUtcTimeForTimezone = (utcHour: number, utcMin: number, tz: string) => {
-  if (tz === "local") {
-    const d = new Date();
-    d.setUTCHours(utcHour, utcMin, 0, 0);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  }
-  
-  let offset = 0;
-  let suffix = "UTC";
-  if (tz === "utc") { offset = 0; suffix = "UTC"; }
-  else if (tz === "pst") { offset = -8; suffix = "PST"; }
-  else if (tz === "pdt") { offset = -7; suffix = "PDT"; }
-  else if (tz === "est") { offset = -5; suffix = "EST"; }
-  else if (tz === "edt") { offset = -4; suffix = "EDT"; }
-  else if (tz === "gmt") { offset = 1; suffix = "BST"; }
-
-  let adjustedHour = (utcHour + offset + 24) % 24;
-  const ampm = adjustedHour >= 12 ? "PM" : "AM";
-  const displayHour = adjustedHour % 12 === 0 ? 12 : adjustedHour % 12;
-  const displayMin = String(utcMin).padStart(2, "0");
-  return `${displayHour}:${displayMin} ${ampm} ${suffix}`;
-};
-
-const TIMEZONE_OPTIONS = [
-  { id: "local", label: "Local Browser Time" },
-  { id: "utc", label: "UTC / GMT (00:00)" },
-  { id: "pst", label: "PST (UTC-8) [9am/5pm]" },
-  { id: "pdt", label: "PDT (UTC-7) [10am/6pm]" },
-  { id: "est", label: "EST (UTC-5) [12pm/8pm]" },
-  { id: "edt", label: "EDT (UTC-4) [1pm/9pm]" },
-  { id: "gmt", label: "BST (UTC+1) [6pm/2am]" }
-];
-
 export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGoldRushTimezone }: InfoModalProps) {
   const [activeTab, setActiveTab] = useState<"ledgers" | "events" | "cooking" | "sync">("ledgers");
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(onClose, isOpen);
 
   const [simDaysRemaining, setSimDaysRemaining] = useState<number>(8);
 
-  const [simActiveMinutes, setSimActiveMinutes] = useState(42);
-  const [simActiveSeconds, setSimActiveSeconds] = useState(15);
-
+  // Countdown for the ledger simulator. One state value keeps the updater pure, and it only ticks while open.
+  const [simRemaining, setSimRemaining] = useState(42 * 60 + 15);
+  const simActiveMinutes = Math.floor(simRemaining / 60);
+  const simActiveSeconds = simRemaining % 60;
   useEffect(() => {
-    const interval = setInterval(() => {
-      setSimActiveSeconds((prev) => {
-        if (prev === 0) {
-          setSimActiveMinutes((m) => (m === 0 ? 59 : m - 1));
-          return 59;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!isOpen) return;
+    const interval = setInterval(() => setSimRemaining((r) => (r <= 0 ? 3599 : r - 1)), 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -326,12 +273,12 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
                       Timezone:
                     </span>
                     <select
-                      value={goldRushTimezone}
+                      value={normalizeTimezone(goldRushTimezone)}
                       onChange={(e) => onSetGoldRushTimezone(e.target.value)}
                       className="bg-[var(--bg-app)] text-base font-mono text-[var(--text-main)] border border-[var(--border)] px-2 py-0.5 rounded-sm focus:outline-none focus:border-[var(--accent)] cursor-pointer"
                     >
-                      {TIMEZONE_OPTIONS.map((opt) => (
-                        <option className="bg-[var(--bg-dark)] text-[var(--text-main)]" key={opt.id} value={opt.id}>
+                      {GOLD_RUSH_TIMEZONES.map((opt) => (
+                        <option className="bg-[var(--bg-dark)] text-[var(--text-main)]" key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
                       ))}
@@ -348,9 +295,9 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
                 <p className="text-base text-[var(--text-muted)] leading-relaxed">
                   Gold Rush is defined globally by Sea of Thieves at <strong className="text-white">17:00 - 18:00 UTC</strong> and <strong className="text-white">01:00 - 02:00 UTC</strong>. Under your current timezone setting, this corresponds to:
                   <div className="mt-2 text-lg font-extrabold text-[var(--accent)] font-mono flex flex-wrap gap-2 items-center bg-black/30 p-2 rounded-sm border border-[var(--border)]">
-                    <span>{formatUtcTimeForTimezone(17, 0, goldRushTimezone)}</span>
+                    <span>{formatUtcHour(17, goldRushTimezone)}</span>
                     <span className="text-[var(--text-muted)]/50 text-base">AND</span>
-                    <span>{formatUtcTimeForTimezone(1, 0, goldRushTimezone)}</span>
+                    <span>{formatUtcHour(1, goldRushTimezone)}</span>
                   </div>
                 </p>
                 <div className="p-2.5 bg-black/40 rounded-sm border border-[var(--border)] text-base text-amber-200/90 font-mono leading-normal">
@@ -563,7 +510,7 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
                     Auto-Sync Headless Browser
                   </div>
                   <p className="text-base text-[var(--text-muted)] leading-relaxed">
-                    If running locally on your computer, you can start a headless browser auto-sync from the Sync Setup screen. This runs completely in the background, syncing your Sea of Thieves session data every 5 minutes automatically.
+                    If running locally on your computer, you can start a headless browser auto-sync from the Sync Setup screen. This runs completely in the background, syncing your Sea of Thieves session data automatically on the interval you choose there.
                   </p>
                 </div>
               </div>
@@ -574,33 +521,9 @@ export default function InfoModal({ isOpen, onClose, goldRushTimezone, onSetGold
                   Global Data Cache
                 </h4>
                 <p className="text-base text-[var(--text-muted)] mb-4">
-                  The application caches static data like global Calendar Events and SoTDB commendations to reduce server load. They automatically refresh periodically, but you can force an immediate re-cache below. This resets their age to 0 days. Check the server terminal/logs for status.
+                  The application caches static data like global Calendar Events and SoTDB commendations to reduce server load. They refresh automatically every 7 days (the calendar every 6 hours). You can force an immediate re-cache below; the status of each source is shown underneath.
                 </p>
-                <button
-                  onClick={async (e) => {
-                    const btn = e.currentTarget;
-                    const originalText = btn.innerHTML;
-                    btn.innerHTML = "Forcing Re-cache...";
-                    btn.disabled = true;
-                    try {
-                      await fetch("/api/admin/force-recache", { method: "POST" });
-                      btn.innerHTML = "✓ Re-cache Triggered";
-                      setTimeout(() => {
-                        btn.innerHTML = originalText;
-                        btn.disabled = false;
-                      }, 2000);
-                    } catch (err) {
-                      btn.innerHTML = "X Failed";
-                      setTimeout(() => {
-                        btn.innerHTML = originalText;
-                        btn.disabled = false;
-                      }, 2000);
-                    }
-                  }}
-                  className="bg-[var(--bg-dark)] hover:bg-[var(--border)] border border-[var(--border-hover)] text-[var(--text-main)] px-4 py-2 font-mono uppercase tracking-wider text-sm transition-colors rounded-sm shadow-sm"
-                >
-                  Force Re-cache Global Data
-                </button>
+                <DataCachePanel />
               </div>
             </div>
           )}

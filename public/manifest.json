@@ -1,17 +1,19 @@
 {
+  "id": "/",
   "name": "Sea of Thieves Companion",
   "short_name": "SoT Sync",
   "description": "A feature-rich companion app for tracking stats, commendations, cooking, and gold rush.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#080c12",
-  "theme_color": "#d4af37",
+  "background_color": "#0d121a",
+  "theme_color": "#0d121a",
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

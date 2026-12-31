@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
+import { useBodyScrollLock, useEscapeKey } from "../../hooks/common";
 import { SotCalendarEvent } from "../../types";
 import {
   Calendar,
@@ -8,12 +9,7 @@ import {
   Flame,
   Clock,
   ExternalLink,
-  RefreshCw,
-  Sparkles,
-  Filter,
-  CheckCircle2,
-  Info
-} from "lucide-react";
+  RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -39,21 +35,15 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
   const [selectedEvent, setSelectedEvent] = useState<SotCalendarEvent | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(() => (selectedEvent ? setSelectedEvent(null) : onClose()), isOpen);
   React.useEffect(() => {
-    if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+    if (!isOpen) {
+      setSelectedEvent(null);
+      setExpandedDay(null);
+    }
+  }, [isOpen]);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -87,16 +77,19 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
     }
   };
 
-  const getEventsForDay = (dayNum: number) => {
-    const dayDate = new Date(year, month, dayNum);
-    const dayEnd = new Date(year, month, dayNum, 23, 59, 59);
-
-    return events.filter((e) => {
-      const start = new Date(e.start);
-      const end = new Date(e.end);
-      return start <= dayEnd && end >= dayDate;
-    });
-  };
+  // Bucket events by day once per month/events change instead of filtering every event for every cell on each render.
+  const eventsByDay = React.useMemo(() => {
+    const map = new Map<number, SotCalendarEvent[]>();
+    const parsed = events.map((e) => ({ e, start: new Date(e.start).getTime(), end: new Date(e.end).getTime() }));
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dayStart = new Date(year, month, day).getTime();
+      const dayEnd = new Date(year, month, day, 23, 59, 59).getTime();
+      map.set(day, parsed.filter((p) => p.start <= dayEnd && p.end >= dayStart).map((p) => p.e));
+    }
+    return map;
+  }, [events, year, month, daysInMonth]);
+  const getEventsForDay = (dayNum: number) => eventsByDay.get(dayNum) || [];
+  const today = new Date();
 
   const isEventActive = (e: SotCalendarEvent) => {
     const now = new Date();
@@ -218,7 +211,7 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
                       <Markdown 
                         remarkPlugins={[remarkGfm]}
                         components={{
-                          a: ({ node, ...props }) => (
+                          a: ({ node: _node, ...props }) => (
                             <a {...props} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline" />
                           ),
                         }}
@@ -287,10 +280,8 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
                   {Array.from({ length: daysInMonth }).map((_, idx) => {
                     const dayNum = idx + 1;
                     const dayEvents = getEventsForDay(dayNum);
-                    const isToday =
-                      new Date().getDate() === dayNum &&
-                      new Date().getMonth() === month &&
-                      new Date().getFullYear() === year;
+                    const isToday = today.getDate() === dayNum && today.getMonth() === month && today.getFullYear() === year;
+                    const visibleEvents = expandedDay === dayNum ? dayEvents : dayEvents.slice(0, 3);
 
                     return (
                       <div
@@ -316,7 +307,7 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
                           )}
                         </div>
                         <div className="flex-1 space-y-1 overflow-hidden">
-                          {dayEvents.slice(0, 3).map((e) => {
+                          {visibleEvents.map((e) => {
                             const active = isEventActive(e);
                             return (
                               <button
@@ -334,9 +325,9 @@ export const PirateCalendarModal: React.FC<PirateCalendarModalProps> = ({
                               </button>
                             );
                           })}
-                          {dayEvents.length > 3 && (
+                          {dayEvents.length > 3 && expandedDay !== dayNum && (
                             <button
-                              onClick={() => setSelectedEvent(dayEvents[3])}
+                              onClick={() => setExpandedDay(dayNum)}
                               className="text-base text-[var(--accent)] font-mono px-1 hover:underline cursor-pointer"
                             >
                               +{dayEvents.length - 3} more

@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { Award, Check, Clock, ExternalLink, Pin, X, Shield, Swords, Sparkles, Coins, Crown, Compass, Flame, Fish, Rat, Skull, Loader2, Package, Beer, Video } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { useBodyScrollLock, useEscapeKey } from "../../hooks/common";
+import { isSingleStep, sotdbLink } from "../../utils/achievements";
+import { Award, Check, ExternalLink, Pin, X, Shield, Swords, Sparkles, Coins, Crown, Compass, Flame, Fish, Skull, Loader2, Package, Beer, Video } from "lucide-react";
 import { PinnedAchievement, SotdbRewardItem } from "../../types";
 import AchievementIcon from "../ui/AchievementIcon";
 import { motion, AnimatePresence } from "motion/react";
@@ -27,6 +29,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
   onSubCategoryClick,
   onRewardsDiscovered
 }) => {
+  const [sotdbPage, setSotdbPage] = useState<string | undefined>(undefined);
   const [sotdbData, setSotdbData] = useState<{
     rewardItems?: SotdbRewardItem[];
     grades?: { name: string; requirement: string }[];
@@ -34,29 +37,26 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
     loading?: boolean;
   }>({ loading: true });
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose]);
+  useBodyScrollLock(true);
+  useEscapeKey(onClose);
+  // Ask the dashboard to re-sync at most once per opened commendation (it used to fire on every open).
+  const discoveredFor = useRef<string | null>(null);
+  const onDiscoveredRef = useRef(onRewardsDiscovered);
+  onDiscoveredRef.current = onRewardsDiscovered;
 
   useEffect(() => {
     if (!item?.name) return;
+    // Xbox achievements aren't on sotdb.gg; a same-named commendation's rewards must not be shown for them.
+    if (item.isCommendation === false) {
+      setSotdbData({ loading: false });
+      return;
+    }
     let isMounted = true;
     setSotdbData({ loading: true });
 
     const hadMultiGrade = (item.grades?.length || 0) >= 2;
 
-    cachedFetch(`/api/sotdb/rewards?q=${encodeURIComponent(item.name)}`, 3600000)
+    cachedFetch<any>(`/api/sotdb/rewards?q=${encodeURIComponent(item.name)}${item.sotdbId ? `&id=${item.sotdbId}` : ""}`, 3600000)
       .then((data) => {
         if (isMounted && data.success && data.data) {
           setSotdbData({
@@ -66,9 +66,11 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
             loading: false
           });
           const foundMultiGrade = (data.data.grades?.length || 0) >= 2;
-          if (foundMultiGrade && !hadMultiGrade) {
-            onRewardsDiscovered?.();
+          if (foundMultiGrade && !hadMultiGrade && discoveredFor.current !== item.name) {
+            discoveredFor.current = item.name;
+            onDiscoveredRef.current?.();
           }
+          if (data.data.sotdbUrl) setSotdbPage(data.data.sotdbUrl);
         } else if (isMounted) {
           setSotdbData({ loading: false });
         }
@@ -80,6 +82,8 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
     return () => {
       isMounted = false;
     };
+    // Re-fetch only when a different commendation is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.name]);
 
   if (!item) return null;
@@ -94,12 +98,13 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
     if (isNaN(maxProgress) || maxProgress === 0) maxProgress = item.maxProgress ?? 1;
   }
   const isCompleted = currentProgress >= maxProgress;
+  const singleStep = isSingleStep(maxProgress, isMultiGrade);
   let progressPercent = Math.min(100, Math.floor((currentProgress / maxProgress) * 100));
   if (isCompleted) progressPercent = 100;
   else if (progressPercent === 100 && currentProgress < maxProgress) progressPercent = 99;
   const isCommendation = item.isCommendation !== false;
 
-  const sotdbUrl = `https://sotdb.gg/search/?q=${encodeURIComponent(item.name).replace(/%20/g, "+")}`;
+  const sotdbUrl = sotdbLink({ name: item.name, url: item.url || sotdbPage });
 
   const getFactionBadgeInfo = (factionStr?: string) => {
     const s = (factionStr || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -123,7 +128,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
 
   if (item.rewardItems) {
     item.rewardItems.forEach((ri) => {
-      if (ri.type?.toLowerCase() === "title" || (ri.name || "").toLowerCase().includes("title")) return;
+      if (ri.type?.toLowerCase() === "title") return;
       seenNames.add((ri.name || "").toLowerCase());
       combinedRewardItems.push(ri);
     });
@@ -131,7 +136,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
 
   if (sotdbData.rewardItems) {
     sotdbData.rewardItems.forEach((ri) => {
-      if (ri.type?.toLowerCase() === "title" || (ri.name || "").toLowerCase().includes("title")) return;
+      if (ri.type?.toLowerCase() === "title") return;
       if (!seenNames.has((ri.name || "").toLowerCase())) {
         seenNames.add((ri.name || "").toLowerCase());
         combinedRewardItems.push(ri);
@@ -139,44 +144,8 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
     });
   }
 
-  const getUnlockedTitle = (): string => {
-
-    const titleItem = [...(item.rewardItems || []), ...(sotdbData.rewardItems || [])].find(
-      (ri) => ri.type?.toLowerCase() === "title" || (ri.name || "").toLowerCase().includes("title")
-    );
-    if (titleItem) return decodeHtml(titleItem.name);
-
-    if (item.rewards) {
-      const rewardTitle = item.rewards.find((r) => (r || "").toLowerCase().includes("title"));
-      if (rewardTitle) return decodeHtml(rewardTitle);
-    }
-
-    return decodeHtml(item.name);
-  };
-
-  const unlockedTitle = getUnlockedTitle();
-
-  const getFallbackRewards = (): string[] => {
-    const list: string[] = [];
-    if (item.rewards && item.rewards.length > 0) {
-      list.push(...item.rewards);
-    }
-
-    const uniqueList: string[] = [];
-    const seen = new Set<string>();
-    
-    for (const reward of list) {
-      const normalized = (reward || "").trim().toLowerCase();
-      if (!seen.has(normalized) && !normalized.includes("title:")) {
-        seen.add(normalized);
-        uniqueList.push(reward.trim());
-      }
-    }
-    
-    return uniqueList;
-  };
-
-  const fallbackRewards = getFallbackRewards();
+  const titleReward = [...(item.rewardItems || []), ...(sotdbData.rewardItems || [])].find((ri) => ri.type?.toLowerCase() === "title");
+  const unlockedTitle = titleReward ? decodeHtml(titleReward.name) : "";
 
   return (
     <AnimatePresence>
@@ -312,16 +281,18 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                       : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
                   }`}
                 >
-                  {isCompleted ? "COMPLETED" : "IN PROGRESS"}
+                  {isCompleted ? "COMPLETED" : singleStep ? "NOT COMPLETED" : "IN PROGRESS"}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-[var(--text-main)]">
-                <span className="text-base font-bold">
-                  {currentProgress} / {maxProgress}
-                </span>
-                <span className="text-[var(--accent)] font-bold">{progressPercent}%</span>
-              </div>
+              {!singleStep && (
+                <div className="flex justify-between items-center text-[var(--text-main)]">
+                  <span className="text-base font-bold">
+                    {currentProgress.toLocaleString()} / {maxProgress.toLocaleString()}
+                  </span>
+                  <span className="text-[var(--accent)] font-bold">{progressPercent}%</span>
+                </div>
+              )}
 
               <div className="w-full h-2 bg-[var(--bg-dark)] border border-[var(--border)] rounded-full overflow-hidden relative">
                 {isMultiGrade && displayGrades.slice(0, -1).map((g: any, i: number) => {
@@ -376,7 +347,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
               <div className="flex items-center justify-between">
                 <span className="text-base font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>Commendation Unlocks, Titles &amp; Cosmetics</span>
+                  <span>{isCommendation ? "Cosmetics Unlocked" : "Unlocks"}</span>
                 </span>
                 {sotdbData.loading && (
                   <span className="text-base font-mono text-[var(--text-muted)] flex items-center gap-1">
@@ -386,6 +357,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                 )}
               </div>
 
+              {unlockedTitle && (
               <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border border-amber-500/35 p-3 rounded-md flex items-center justify-between gap-3 shadow-sm">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 bg-amber-500/20 text-amber-400 rounded-md border border-amber-500/40 shrink-0">
@@ -408,11 +380,12 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                   {isCompleted ? "Unlocked" : "Locked"}
                 </span>
               </div>
+              )}
 
               {combinedRewardItems.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {combinedRewardItems.map((rw, i) => {
-                    const isTitleType = rw.type?.toLowerCase() === "title" || (rw.name || "").toLowerCase().includes("title");
+                    const isTitleType = rw.type?.toLowerCase() === "title";
                     return (
                       <a
                         key={i}
@@ -455,32 +428,17 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                     );
                   })}
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {fallbackRewards.map((rw, i) => {
-                      const isTitle = rw.startsWith("Title:");
-                      return (
-                        <div
-                          key={i}
-                          className="flex items-center gap-2 bg-[var(--bg-card)] border border-[var(--border)] px-3 py-2 rounded-sm text-base font-mono text-[var(--text-main)]"
-                        >
-                          {isTitle ? (
-                            <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          ) : (
-                            <Shield className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                          )}
-                          <span className="truncate">{decodeHtml(rw)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+              ) : !sotdbData.loading && (
+                <p className="text-base font-mono text-[var(--text-muted)] bg-[var(--bg-card)] border border-[var(--border)] rounded-sm px-3 py-2">
+                  {isCommendation
+                    ? "sotdb.gg doesn't list any cosmetics for this commendation."
+                    : "This is an Xbox achievement — it awards Gamerscore rather than in-game cosmetics."}
+                </p>
               )}
             </div>
 
             <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-3">
-              {item.isCommendation && (
+              {item.isCommendation !== false && (
                 <a
                   href={sotdbUrl}
                   target="_blank"
@@ -491,7 +449,7 @@ export const CommendationLightboxModal: React.FC<CommendationLightboxModalProps>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
-              {!item.isCommendation && <div />}
+              {item.isCommendation === false && <div />}
 
               <button
                 onClick={() => onTogglePin(item)}

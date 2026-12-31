@@ -1,21 +1,11 @@
 import { useResize } from "../hooks/useResize";
-import React, { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  Flame, 
-  X, 
-  Volume2, 
-  VolumeX, 
-  RotateCcw, 
-  Play, 
-  Pause, 
-  Plus, 
-  Trash2, 
-  Check, 
-  AlertTriangle 
-} from "lucide-react";
+import { Flame, X, Volume2, VolumeX, RotateCcw, Play, Pause, Plus, Trash2 } from "lucide-react";
+import { useClickOutside, useNow } from "../hooks/common";
+import { playBeep, playDing, playWompWomp, unlockAudio } from "../utils/sound";
 
-interface FoodPreset {
+export interface FoodPreset {
   id: string;
   name: string;
   cookTime: number;
@@ -23,286 +13,128 @@ interface FoodPreset {
   icon: string;
 }
 
-const COOKING_PRESETS: FoodPreset[] = [
+export const COOKING_PRESETS: FoodPreset[] = [
   { id: "merfruit", name: "Merfruit", cookTime: 30, burnTime: 60, icon: "🍍" },
   { id: "fish", name: "Regular Fish", cookTime: 40, burnTime: 80, icon: "🐟" },
   { id: "meat", name: "Regular Meat", cookTime: 60, burnTime: 120, icon: "🥩" },
   { id: "trophy", name: "Trophy Fish", cookTime: 90, burnTime: 180, icon: "🏆" },
   { id: "beast", name: "Beast Meat", cookTime: 120, burnTime: 240, icon: "🦑" },
-  { id: "bait", name: "Bait / Grubs", cookTime: 30, burnTime: 60, icon: "🐛" }
+  { id: "bait", name: "Bait / Grubs", cookTime: 30, burnTime: 60, icon: "🐛" },
 ];
+const PRESETS_BY_ID = new Map(COOKING_PRESETS.map((p) => [p.id, p]));
+const presetFor = (id: string) => PRESETS_BY_ID.get(id) || COOKING_PRESETS[1];
 
+/**
+ * Timing is derived from timestamps (startedAt + accumulated time), not by counting interval
+ * ticks, so the timer stays accurate when the tab is in the background and the browser throttles
+ * timers — which is exactly when players are alt-tabbed into the game.
+ */
 interface PanState {
   id: string;
   name: string;
   presetId: string;
-  elapsed: number;
   status: "idle" | "cooking" | "paused" | "burnt";
-  hasAlertedCooked: boolean;
-  hasAlertedBurnt: boolean;
+  accumulatedMs: number;
+  startedAt: number | null;
 }
 
+const elapsedSeconds = (pan: PanState, now: number) => Math.floor((pan.accumulatedMs + (pan.startedAt ? now - pan.startedAt : 0)) / 1000);
+
+const newPan = (n: number): PanState => ({ id: `pan_${Date.now()}_${n}`, name: `Burner ${n}`, presetId: "fish", status: "idle", accumulatedMs: 0, startedAt: null });
+
+const formatTimerText = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
 export default function CookingTracker() {
-  const getDefaultWidth = () => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth < 640 ? window.innerWidth * 0.75 : window.innerWidth * 0.45;
-    }
-    return 448;
-  };
-  const { size, startResize } = useResize("cooking_widget_size", getDefaultWidth());
+  const { size, startResize } = useResize("cooking_widget_size", typeof window !== "undefined" ? (window.innerWidth < 640 ? window.innerWidth * 0.75 : window.innerWidth * 0.45) : 448);
 
   const [isMinimized, setIsMinimized] = useState(true);
-  const [pans, setPans] = useState<PanState[]>([
-    { id: "pan_1", name: "Burner 1", presetId: "fish", elapsed: 0, status: "idle", hasAlertedCooked: false, hasAlertedBurnt: false }
-  ]);
+  const [pans, setPans] = useState<PanState[]>(() => [newPan(1)]);
   const [isMuted, setIsMuted] = useState(false);
-
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
+  /** Last alert second played per pan, so each beep plays exactly once. */
+  const alerted = useRef(new Map<string, { second: number; cooked: boolean; burnt: boolean }>());
 
+  useClickOutside(widgetRef, () => setIsMinimized(true), !isMinimized);
+
+  const anyCooking = pans.some((p) => p.status === "cooking");
+  const nowDate = useNow(250, anyCooking);
+  const now = anyCooking ? nowDate.getTime() : Date.now();
+
+  // Alerts and burn detection run in an effect (never inside a state updater).
   useEffect(() => {
-    if (isMinimized) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (widgetRef.current && !widgetRef.current.contains(e.target as Node)) {
-        setIsMinimized(true);
+    if (!anyCooking) return;
+    const t = Date.now();
+    const burnt: string[] = [];
+    for (const pan of pans) {
+      if (pan.status !== "cooking") continue;
+      const preset = presetFor(pan.presetId);
+      const sec = elapsedSeconds(pan, t);
+      const mark = alerted.current.get(pan.id) || { second: -1, cooked: false, burnt: false };
+      if (sec === mark.second) continue;
+      mark.second = sec;
+
+      if (sec >= preset.burnTime) {
+        burnt.push(pan.id);
+        if (!mark.burnt && !isMuted) playWompWomp();
+        mark.burnt = true;
+      } else if (sec >= preset.cookTime) {
+        if (!mark.cooked) {
+          if (!isMuted) playDing();
+          mark.cooked = true;
+        } else if (!isMuted) {
+          const timeLeft = preset.burnTime - sec;
+          if (timeLeft > 15) {
+            if (timeLeft % 3 === 0) playBeep();
+          } else if (timeLeft > 5) playBeep();
+          else playBeep(2);
+        }
       }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isMinimized]);
-
-  const playAlertBeep = () => {
-    if (isMuted) return;
-    try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContextClass) return;
-      const ctx = new AudioContextClass();
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(1200, now);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
-      
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      
-      osc.start(now);
-      osc.stop(now + 0.1);
-    } catch (e) {
-      console.warn("Audio Context beep block:", e);
+      alerted.current.set(pan.id, mark);
     }
-  };
-
-  const playWompWomp = () => {
-    if (isMuted) return;
-    try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContextClass) return;
-      const ctx = new AudioContextClass();
-      const now = ctx.currentTime;
-
-      const playSlide = (startFreq: number, endFreq: number, delay: number, duration: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sawtooth";
-        
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(startFreq * 1.5, now + delay);
-        filter.frequency.exponentialRampToValueAtTime(endFreq * 1.2, now + delay + duration);
-
-        osc.frequency.setValueAtTime(startFreq, now + delay);
-        osc.frequency.linearRampToValueAtTime(endFreq, now + delay + duration);
-
-        gain.gain.setValueAtTime(0.15, now + delay);
-        gain.gain.linearRampToValueAtTime(0.12, now + delay + duration * 0.2);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(now + delay);
-        osc.stop(now + delay + duration);
-      };
-
-      playSlide(220, 130, 0.0, 0.45);
-
-      playSlide(185, 100, 0.5, 0.75);
-    } catch (e) {
-      console.warn("Audio Context womp-womp block:", e);
+    if (burnt.length > 0) {
+      setPans((prev) =>
+        prev.map((p) => (burnt.includes(p.id) && p.status === "cooking" ? { ...p, status: "burnt", accumulatedMs: presetFor(p.presetId).burnTime * 1000, startedAt: null } : p)),
+      );
     }
-  };
+  }, [nowDate, pans, anyCooking, isMuted]);
 
-  const playPerfectDing = () => {
-    if (isMuted) return;
-    try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContextClass) return;
-      const ctx = new AudioContextClass();
-      const now = ctx.currentTime;
-
-      const playTone = (freq: number, start: number, duration: number, vol: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(vol, start);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + duration);
-      };
-
-      playTone(987.77, now, 1.0, 0.25);
-      playTone(1318.51, now, 0.8, 0.2);
-      
-      playTone(987.77, now + 0.15, 1.0, 0.25);
-      playTone(1318.51, now + 0.15, 0.8, 0.2);
-    } catch (e) {
-      console.warn("Audio Context ding block:", e);
-    }
-  };
-
-  useEffect(() => {
-    const activeCooking = pans.some(p => p.status === "cooking");
-
-    if (activeCooking) {
-      timerRef.current = setInterval(() => {
-        setPans((prevPans) => {
-          let updated = false;
-          const nextPans = prevPans.map((pan) => {
-            if (pan.status !== "cooking") return pan;
-
-            const preset = COOKING_PRESETS.find(p => p.id === pan.presetId)!;
-            const nextElapsed = pan.elapsed + 1;
-            let nextStatus: PanState["status"] = pan.status;
-            let nextAlertCooked = pan.hasAlertedCooked;
-            let nextAlertBurnt = pan.hasAlertedBurnt;
-
-            if (nextElapsed >= preset.burnTime) {
-              nextStatus = "burnt";
-              if (!nextAlertBurnt) {
-                playWompWomp();
-                nextAlertBurnt = true;
-              }
-            } else if (nextElapsed >= preset.cookTime) {
-              if (!nextAlertCooked) {
-                playPerfectDing();
-                nextAlertCooked = true;
-              }
-            }
-
-            if (nextElapsed >= preset.cookTime && nextElapsed < preset.burnTime) {
-              const timeLeft = preset.burnTime - nextElapsed;
-              if (timeLeft > 0) {
-                if (timeLeft > 15) {
-
-                  if (timeLeft % 3 === 0) {
-                    playAlertBeep();
-                  }
-                } else if (timeLeft > 5) {
-
-                  playAlertBeep();
-                } else {
-
-                  playAlertBeep();
-                  setTimeout(() => {
-                    playAlertBeep();
-                  }, 400);
-                }
-              }
-            }
-
-            updated = true;
-            return {
-              ...pan,
-              elapsed: nextElapsed,
-              status: nextStatus,
-              hasAlertedCooked: nextAlertCooked,
-              hasAlertedBurnt: nextAlertBurnt
-            };
-          });
-
-          return updated ? nextPans : prevPans;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    }
-
-    return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    };
-  }, [pans, isMuted]);
+  const resetAlerts = (id: string) => alerted.current.delete(id);
 
   const handleStartPause = (id: string) => {
-    setPans(prev => prev.map(pan => {
-      if (pan.id !== id) return pan;
-      if (pan.status === "cooking") {
-        return { ...pan, status: "paused" };
-      } else {
-        if (pan.status === "burnt") return pan;
-        return { ...pan, status: "cooking" };
-      }
-    }));
+    unlockAudio();
+    const t = Date.now();
+    setPans((prev) =>
+      prev.map((pan) => {
+        if (pan.id !== id || pan.status === "burnt") return pan;
+        if (pan.status === "cooking") return { ...pan, status: "paused", accumulatedMs: pan.accumulatedMs + (pan.startedAt ? t - pan.startedAt : 0), startedAt: null };
+        return { ...pan, status: "cooking", startedAt: t };
+      }),
+    );
   };
 
   const handleReset = (id: string) => {
-    setPans(prev => prev.map(pan => {
-      if (pan.id !== id) return pan;
-      return {
-        ...pan,
-        elapsed: 0,
-        status: "idle",
-        hasAlertedCooked: false,
-        hasAlertedBurnt: false
-      };
-    }));
+    resetAlerts(id);
+    setPans((prev) => prev.map((pan) => (pan.id === id ? { ...pan, status: "idle", accumulatedMs: 0, startedAt: null } : pan)));
   };
 
   const handlePresetChange = (panId: string, presetId: string) => {
-    setPans(prev => prev.map(pan => {
-      if (pan.id !== panId) return pan;
-      return {
-        ...pan,
-        presetId,
-        elapsed: 0,
-        status: "cooking",
-        hasAlertedCooked: false,
-        hasAlertedBurnt: false
-      };
-    }));
+    unlockAudio();
+    resetAlerts(panId);
+    setPans((prev) => prev.map((pan) => (pan.id === panId ? { ...pan, presetId, status: "cooking", accumulatedMs: 0, startedAt: Date.now() } : pan)));
   };
 
-  const addPan = () => {
-    if (pans.length >= 4) return;
-    const nextId = pans.length + 1;
-    setPans(prev => [
-      ...prev,
-      {
-        id: `pan_${Date.now()}`,
-        name: `Burner ${nextId}`,
-        presetId: "fish",
-        elapsed: 0,
-        status: "idle",
-        hasAlertedCooked: false,
-        hasAlertedBurnt: false
-      }
-    ]);
-  };
+  const addPan = () =>
+    setPans((prev) => {
+      if (prev.length >= 4) return prev;
+      const used = new Set(prev.map((p) => p.name));
+      let n = 1;
+      while (used.has(`Burner ${n}`)) n++;
+      return [...prev, newPan(n)];
+    });
 
   const removePan = (id: string) => {
-    if (pans.length <= 1) return;
-    setPans(prev => prev.filter(pan => pan.id !== id));
+    resetAlerts(id);
+    setPans((prev) => (prev.length <= 1 ? prev : prev.filter((pan) => pan.id !== id)));
   };
 
   return (
@@ -317,6 +149,7 @@ export default function CookingTracker() {
           onClick={() => setIsMinimized(false)}
           className="pointer-events-auto relative z-40 w-12 h-12 rounded-full shadow-2xl border flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 group cursor-pointer shadow-[0_10px_40px_rgba(0,0,0,1)] bg-[var(--bg-dark)] text-[var(--accent)] border-2 border-[var(--accent)]/80 hover:border-[var(--accent)]"
           title="Open Cooking Timer"
+          aria-label="Open Cooking Timer"
         >
           <div className="relative">
             <Flame className="w-5 h-5 text-[var(--accent)] group-hover:animate-pulse" />
@@ -359,6 +192,7 @@ export default function CookingTracker() {
                 onClick={() => setIsMuted(!isMuted)}
                 className="p-1.5 bg-[var(--bg-card)] hover:bg-[#1a2333] text-[var(--text-muted)] hover:text-white border border-[var(--border)] hover:border-[var(--border-hover)] rounded-sm transition cursor-pointer"
                 title={isMuted ? "Unmute alerts" : "Mute alerts"}
+                aria-label={isMuted ? "Unmute alerts" : "Mute alerts"}
               >
                 {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
@@ -366,6 +200,7 @@ export default function CookingTracker() {
                 onClick={() => setIsMinimized(true)}
                 className="p-1.5 bg-[var(--bg-card)] hover:bg-danger/20 text-[var(--text-muted)] hover:text-danger border border-[var(--border)] hover:border-danger/30 rounded-sm transition cursor-pointer"
                 title="Minimize tracker"
+                aria-label="Minimize cooking timer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -374,12 +209,13 @@ export default function CookingTracker() {
           
       <div className="space-y-4 flex-1 overflow-y-auto min-h-0 pr-1">
         {pans.map((pan) => {
-          const preset = COOKING_PRESETS.find(p => p.id === pan.presetId)!;
+          const preset = presetFor(pan.presetId);
+          const elapsed = Math.min(elapsedSeconds(pan, now), preset.burnTime);
 
-          const isBurnt = pan.elapsed >= preset.burnTime;
-          const isCooked = pan.elapsed >= preset.cookTime && !isBurnt;
+          const isBurnt = elapsed >= preset.burnTime;
+          const isCooked = elapsed >= preset.cookTime && !isBurnt;
 
-          const progressPercent = Math.min(100, (pan.elapsed / preset.burnTime) * 100);
+          const progressPercent = Math.min(100, (elapsed / preset.burnTime) * 100);
 
           const cookedPointPercent = (preset.cookTime / preset.burnTime) * 100;
 
@@ -395,7 +231,7 @@ export default function CookingTracker() {
             progressColor = "bg-emerald-500";
             stageLabel = "🍳 PERFECT COOK";
 
-            const timeLeft = preset.burnTime - pan.elapsed;
+            const timeLeft = preset.burnTime - elapsed;
             if (timeLeft <= 5) {
               alertFlash = "border-red-500/60 shadow-red-500/20 bg-red-950/20 animate-pulse";
             } else {
@@ -405,12 +241,6 @@ export default function CookingTracker() {
             progressColor = "bg-amber-500";
             stageLabel = "UNDERCOOKED";
           }
-
-          const formatTimerText = (sec: number) => {
-            const m = Math.floor(sec / 60);
-            const s = sec % 60;
-            return `${m}:${String(s).padStart(2, "0")}`;
-          };
 
           return (
             <div 
@@ -428,6 +258,7 @@ export default function CookingTracker() {
                     onClick={() => removePan(pan.id)}
                     className="text-[var(--text-muted)]/50 hover:text-danger p-0.5 transition cursor-pointer"
                     title="Remove stove burner"
+                    aria-label={`Remove ${pan.name}`}
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -456,7 +287,7 @@ export default function CookingTracker() {
               <div className="flex items-center justify-between mt-1">
                 <div className="flex flex-col">
                   <span className="text-xl font-mono font-bold text-[var(--text-main)] flex items-center gap-1">
-                    {formatTimerText(pan.elapsed)}
+                    {formatTimerText(elapsed)}
                     <span className="text-lg text-[var(--text-muted)]/70 font-normal">
                       / {formatTimerText(preset.burnTime)}
                     </span>
@@ -494,6 +325,7 @@ export default function CookingTracker() {
                     onClick={() => handleReset(pan.id)}
                     className="p-1.5 bg-[var(--bg-card)] hover:bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-white border border-[var(--border)] hover:border-[var(--border-hover)] rounded-sm transition cursor-pointer"
                     title="Reset burner timer"
+                    aria-label={`Reset ${pan.name}`}
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
                   </button>

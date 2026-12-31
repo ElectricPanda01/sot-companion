@@ -22,8 +22,8 @@
   --text-main: #e2e8f0;
   --text-muted: #94a3b8;
 
-  --font-heading: 'ui-sans-serif, system-ui, sans-serif';
-  --font-mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+  --font-heading: "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Open Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Theme 1: Default Pirate Gold */
@@ -46,7 +46,6 @@
   --border: #334155;
   --border-hover: #475569;
   --accent: #0ea5e9;
-  --font-heading: 'Georgia, serif';
   --text-main: #e2e8f0;
   --text-muted: #94a3b8;
 }
@@ -159,6 +158,8 @@ body {
 
 .font-mono {
   font-family: var(--font-mono) !important;
+  /* Open Sans is proportional; tabular figures keep counters and timers from jittering. */
+  font-variant-numeric: tabular-nums;
 }
 
 button, 
@@ -171,9 +172,15 @@ input[type="checkbox"],
 input[type="radio"], 
 input[type="button"], 
 input[type="submit"], 
-.cursor-pointer, 
-[onClick] {
+.cursor-pointer {
   cursor: pointer !important;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+.cursor-not-allowed {
+  cursor: not-allowed !important;
 }
 
 @layer utilities {

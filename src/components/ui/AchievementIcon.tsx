@@ -1,58 +1,45 @@
 import { Award, Trophy } from "lucide-react";
-import React, { useState, useEffect } from "react";
+import { memo, useState } from "react";
 import { PinnedAchievement } from "../../types";
 
-const AchievementIcon = ({ 
-  ach, 
-  className = "w-11 h-11", 
-  onClick 
-}: { 
-  ach: PinnedAchievement; 
-  className?: string; 
-  onClick?: (src: string, name: string) => void; 
-}) => {
-  const [imgSrc, setImgSrc] = useState<string | null>(null);
-  const [hasError, setHasError] = useState(false);
+interface Props {
+  ach: Pick<PinnedAchievement, "name" | "image" | "isCommendation">;
+  className?: string;
+  onClick?: (src: string, name: string) => void;
+}
 
-  useEffect(() => {
-    if (!ach.image) {
-      setHasError(true);
-      return;
-    }
-    if (ach.image.startsWith("http")) {
-      setImgSrc(ach.image);
-    } else {
-      setImgSrc(`https://cdn.seaofthieves.com/prod/images/reputation/${ach.image}`);
-    }
-    setHasError(false);
-  }, [ach.image]);
+/**
+ * Commendation/achievement artwork with a graceful icon fallback. The server resolves bare emblem
+ * filenames to absolute URLs, so anything that is still not absolute here has no usable image.
+ */
+const AchievementIcon = memo(function AchievementIcon({ ach, className = "w-11 h-11", onClick }: Props) {
+  const src = ach.image && /^https?:\/\//i.test(ach.image) ? ach.image : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const handleError = () => {
-    setHasError(true);
-  };
-
-  const isComm = ach.isCommendation !== false;
-
-  if (hasError || !imgSrc) {
+  if (!src || failedSrc === src) {
     return (
-      <div 
+      <div
         className={`${className} flex items-center justify-center rounded-sm shrink-0 border border-amber-900/40 bg-[var(--bg-dark)]/90 p-1.5 text-warning/70 shadow-sm`}
         title={ach.name}
+        aria-hidden="true"
       >
-        {isComm ? <Award className="w-5 h-5 shrink-0" /> : <Trophy className="w-5 h-5 shrink-0" />}
+        {ach.isCommendation !== false ? <Award className="w-5 h-5 shrink-0" /> : <Trophy className="w-5 h-5 shrink-0" />}
       </div>
     );
   }
 
   return (
     <img
-      src={imgSrc}
+      src={src}
       alt={ach.name}
+      loading="lazy"
+      decoding="async"
       className={`${className} object-cover rounded-sm shrink-0 border border-amber-900/30 p-0.5 bg-[var(--bg-dark)]/80 cursor-pointer hover:scale-105 transition-transform duration-150`}
       referrerPolicy="no-referrer"
-      onError={handleError}
-      onClick={() => onClick && onClick(imgSrc, ach.name)}
+      onError={() => setFailedSrc(src)}
+      onClick={() => onClick?.(src, ach.name)}
     />
   );
-};
+});
+
 export default AchievementIcon;

@@ -1,36 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { memo, useMemo } from "react";
 import { SotCalendarEvent } from "../../types";
-import { Calendar, Flame, Clock, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
+import { Calendar, Flame, Clock } from "lucide-react";
+import { useNow } from "../../hooks/common";
 
 interface CurrentEventBannerProps {
   events: SotCalendarEvent[];
   isLoading: boolean;
   onOpenCalendar: () => void;
-  onRefresh: () => void;
 }
 
-export const CurrentEventBanner: React.FC<CurrentEventBannerProps> = ({
-  events,
-  isLoading,
-  onOpenCalendar,
-  onRefresh
-}) => {
-  const [now, setNow] = useState(new Date());
+export const CurrentEventBanner: React.FC<CurrentEventBannerProps> = memo(function CurrentEventBanner({ events, isLoading, onOpenCalendar }) {
+  const now = useNow(30000);
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(timer);
-  }, []);
+  const activeEvents = useMemo(() => events.filter((e) => new Date(e.start) <= now && new Date(e.end) >= now), [events, now]);
 
-  const activeEvents = events.filter((e) => {
-    const start = new Date(e.start);
-    const end = new Date(e.end);
-    return start <= now && end >= now;
-  });
-
-  const upcomingEvents = events
-    .filter((e) => new Date(e.start) > now)
-    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+  const upcomingEvents = useMemo(
+    () => events.filter((e) => new Date(e.start) > now).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()),
+    [events, now],
+  );
 
   const nextEvent = upcomingEvents[0];
 
@@ -170,4 +157,4 @@ export const CurrentEventBanner: React.FC<CurrentEventBannerProps> = ({
       </div>
     </div>
   );
-};
+});

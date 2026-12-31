@@ -9,5 +9,9 @@ services:
       - /volume1/docker/sot-companion/data:/app/data
     environment:
       - NODE_ENV=production
-      - TZ=Los_Angeles
+      - TZ=America/Los_Angeles
+      - HOST=0.0.0.0
       - PORT=5070
+      # Strongly recommended on a NAS: without it, anyone on your network can change your data.
+      # Uncomment and set any long random string; the app asks for it once per browser.
+      # - APP_TOKEN=your-long-random-string

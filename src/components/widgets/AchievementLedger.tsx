@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from "react";
-import { Award, ChevronDown, ChevronRight, Search, Check, Lock, Info, ExternalLink, Pin, Coins, Skull, Shield, Swords, Compass, Flame, Crown, Fish, Beer, Video } from "lucide-react";
+import React, { memo, useDeferredValue, useEffect, useRef, useState } from "react";
+import { getAchievementProgress, isLegacyAchievement, progressText, sotdbLink } from "../../utils/achievements";
+import { Award, ChevronDown, Search, ExternalLink, Pin, Coins, Skull, Shield, Swords, Compass, Flame, Crown, Fish, Beer, Video } from "lucide-react";
 import { PinnedAchievement, SotProfileData, TrackerState } from "../../types";
 import MultiSelectDropdown from "../ui/MultiSelectDropdown";
 import SingleSelectDropdown from "../ui/SingleSelectDropdown";
@@ -13,12 +14,12 @@ export interface AchievementLedgerProps {
   trackerState: TrackerState;
   collapsedSections: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  togglePinAchievement: (ach: any, faction?: string) => void;
+  togglePinAchievement: (ach: PinnedAchievement) => void;
   updateTrackerState?: (updates: Partial<TrackerState>) => void;
   onRewardsDiscovered?: () => void;
 }
 
-export default function AchievementLedger({ sotData, trackerState, collapsedSections, toggleSection, togglePinAchievement, updateTrackerState, onRewardsDiscovered }: AchievementLedgerProps) {
+function AchievementLedger({ sotData, trackerState, collapsedSections, toggleSection, togglePinAchievement, updateTrackerState, onRewardsDiscovered }: AchievementLedgerProps) {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFactions, setSelectedFactions] = useState<string[]>([]);
@@ -34,35 +35,36 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     }
   }, [trackerState?.defaultLedgerFilters?.statuses]);
 
-  React.useEffect(() => {
-    const handleSetFaction = (e: any) => {
-      const val = e.detail;
-      setSelectedFactions([val.includes(':') || ["gold_hoarders", "order_of_souls", "merchant_alliance", "reapers_bones", "athenas_fortune", "hunters_call", "bilge_rats", "tall_tales", "creator_crew", "general"].includes(val) ? val : `sub_category:${val}`]);
-      if (collapsedSections['vault']) {
-         toggleSection('vault');
-      }
-      const el = document.getElementById('achievement-ledger');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+  const vaultCollapsedRef = useRef(!!collapsedSections['vault']);
+  vaultCollapsedRef.current = !!collapsedSections['vault'];
+  const toggleSectionRef = useRef(toggleSection);
+  toggleSectionRef.current = toggleSection;
+  useEffect(() => {
+    const handleSetFaction = (e: Event) => {
+      const val = String((e as CustomEvent<string>).detail || "");
+      setSelectedFactions([val.includes(':') || ["gold_hoarders", "order_of_souls", "merchant_alliance", "reapers_bones", "athenas_fortune", "hunters_call", "servants_of_the_flame", "guardians_of_fortune", "bilge_rats", "tall_tales", "creator_crew", "general"].includes(val) ? val : `sub_category:${val}`]);
+      if (vaultCollapsedRef.current) toggleSectionRef.current('vault');
+      document.getElementById('achievement-ledger')?.scrollIntoView({ behavior: 'smooth' });
     };
     window.addEventListener('set-ledger-faction', handleSetFaction);
     return () => window.removeEventListener('set-ledger-faction', handleSetFaction);
-  }, [collapsedSections, toggleSection]);
+  }, []);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(trackerState?.defaultLedgerFilters?.types || ["commendation", "achievement"]);
   
   const [sortBy, setSortBy] = useState("progress_desc");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [selectedLightboxItem, setSelectedLightboxItem] = useState<PinnedAchievement | null>(null);
   
-  React.useEffect(() => {
-    if (updateTrackerState) {
-      updateTrackerState({
-        defaultLedgerFilters: {
-          ...trackerState?.defaultLedgerFilters,
-          statuses: selectedStatuses,
-          types: selectedTypes
-        }
-      });
+  const filtersMounted = useRef(false);
+  useEffect(() => {
+    if (!filtersMounted.current) {
+      filtersMounted.current = true;
+      return;
     }
+    updateTrackerState?.({
+      defaultLedgerFilters: { ...trackerState?.defaultLedgerFilters, statuses: selectedStatuses, types: selectedTypes },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only user filter changes should persist
   }, [selectedStatuses, selectedTypes]);
 
   const availableSubCategories = React.useMemo(() => {
@@ -137,12 +139,6 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
   }, [sotData?.achievements]);
 
 
-  const isLegacyAchievement = (ach: { name: string; description?: string }) => {
-    const name = ach.name.toLowerCase();
-    const desc = (ach.description || "").toLowerCase();
-    return name.includes("(legacy)") || name.includes("[legacy]") || desc.includes("legacy");
-  };
-
   const isItemCommendation = (item: any) => item.isCommendation !== false;
 
   const getFactionBadgeInfo = (factionStr?: string) => {
@@ -162,23 +158,14 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     return null;
   };
 
-  const checkIsCompleted = (ach: any) => {
-    const currentProgress = ach.progress ?? 0;
-    const isMultiGrade = ach.grades && ach.grades.length >= 2;
-    let maxProgress = ach.maxProgress ?? 1;
-    if (isMultiGrade) {
-      maxProgress = parseInt(String(ach.grades![ach.grades!.length - 1].requirement).replace(/,/g, ""));
-      if (isNaN(maxProgress) || maxProgress === 0) maxProgress = ach.maxProgress ?? 1;
-    }
-    return currentProgress >= maxProgress;
-  };
+  const checkIsCompleted = (ach: PinnedAchievement) => getAchievementProgress(ach).isComplete;
 
   const [showLimit, setShowLimit] = useState(10);
   
   const baseValidAchievements = React.useMemo(() => {
     if (!sotData?.achievements) return [];
     
-    let result = [...sotData.achievements].filter(a => !a.name.toLowerCase().includes("sailor of the shores of gold"));
+    const result = [...sotData.achievements].filter(a => !a.name.toLowerCase().includes("sailor of the shores of gold"));
     const seenNames = new Set<string>();
     const seenIds = new Set<string>();
     const milestoneNameBlacklist = [
@@ -239,7 +226,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
       return !hasInProgress;
     };
     
-    const factions = ["goldhoarder", "orderofsoul", "merchant", "reaper", "athena", "hunter", "bilgerats", "adventuresatsea", "talltales", "creatorcrew"];
+    const factions = ["goldhoarder", "orderofsoul", "merchant", "reaper", "athena", "hunter", "servant", "guardian", "bilgerats", "adventuresatsea", "talltales", "creatorcrew"];
     const compCats = new Set<string>();
     
     const factionMapping: Record<string, string> = {
@@ -249,6 +236,8 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
       "reaper": "reapers_bones",
       "athena": "athenas_fortune",
       "hunter": "hunters_call",
+      "servant": "servants_of_the_flame",
+      "guardian": "guardians_of_fortune",
       "bilgerats": "bilge_rats",
       "adventuresatsea": "bilge_rats",
       "talltales": "tall_tales",
@@ -312,12 +301,13 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     return { completedCategories: compCats, completedSubCategories: compSubCats };
   }, [baseValidAchievements, availableSubCategories, availableTallTaleGroups]);
 
-  const pinnedIds = new Set(trackerState.pinnedAchievements.map(p => p.id));
+  const pinnedIds = React.useMemo(() => new Set(trackerState.pinnedAchievements.map(p => p.id)), [trackerState.pinnedAchievements]);
+  const deferredSearch = useDeferredValue(searchTerm);
   const filteredAndSortedAchievements = React.useMemo(() => {
     let result = [...baseValidAchievements];
 
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
+    if (deferredSearch.trim()) {
+      const term = deferredSearch.toLowerCase();
       result = result.filter((ach) =>
         ach.name.toLowerCase().includes(term) || (ach.description || "").toLowerCase().includes(term)
       );
@@ -393,21 +383,12 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
       return !isLegacy;
     });
 
-    const getProgressPercent = (ach: any) => {
-      const currentProgress = ach.progress ?? 0;
-      const isMultiGrade = ach.grades && ach.grades.length >= 2;
-      let maxProgress = ach.maxProgress ?? 1;
-      if (isMultiGrade) {
-        maxProgress = parseInt(String(ach.grades[ach.grades.length - 1].requirement).replace(/,/g, ""));
-        if (isNaN(maxProgress) || maxProgress === 0) maxProgress = ach.maxProgress ?? 1;
-      }
-      const isCompleted = currentProgress >= maxProgress;
-      if (isCompleted) return 100;
-      
-      let pct = Math.min(100, Math.floor((currentProgress / maxProgress) * 100));
-      if (pct === 100 && currentProgress < maxProgress) pct = 99;
-      return pct;
-    };
+    // Work out each item's percentage once, instead of twice per comparison inside sort().
+    const percent = new Map(result.map((ach) => {
+      const p = getAchievementProgress(ach);
+      return [ach, p.isComplete ? 100 : Math.min(99, Math.floor((p.current / p.max) * 100))] as const;
+    }));
+    const getProgressPercent = (ach: PinnedAchievement) => percent.get(ach) ?? 0;
 
     if (sortBy === "name_asc") {
       result.sort((a, b) => a.name.localeCompare(b.name));
@@ -426,7 +407,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     }
 
     return result;
-  }, [sotData?.achievements, searchTerm, selectedFactions, selectedStatuses, selectedTypes, sortBy]);
+  }, [baseValidAchievements, deferredSearch, selectedFactions, selectedStatuses, selectedTypes, sortBy]);
 
   return (
     <section id="achievement-ledger" className={`bg-[var(--bg-app)] border border-[var(--border)] rounded-sm shadow-md transition-opacity duration-300 ${collapsedSections['vault'] ? 'opacity-40 hover:opacity-100' : 'opacity-100'}`}>
@@ -633,7 +614,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                               })()}
                               <h4 className="text-base font-bold text-[var(--text-main)] uppercase tracking-tight mt-1 font-mono truncate" title={decodeHtmlEntities(ach.name)}>
                                 <a
-                                  href={`https://sotdb.gg/search/?q=${encodeURIComponent(ach.name).replace(/%20/g, "+")}`}
+                                  href={sotdbLink(ach)}
                                   target="_blank"
                                   rel="noreferrer"
                                   onClick={(e) => e.stopPropagation()}
@@ -667,7 +648,7 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
                         <div className="mt-3 pt-2.5 border-t border-[var(--border)] space-y-1 text-base font-mono">
                           <div className="flex justify-between items-center text-[var(--text-muted)]/80">
                             <span>PROGRESS</span>
-                            <span>{currentProgress.toLocaleString()} / {maxProgress.toLocaleString()} ({progressPercent}%)</span>
+                            <span>{progressText(currentProgress, maxProgress, progressPercent, isMultiGrade)}</span>
                           </div>
                           <div className="progress-bg h-1.5 bg-[var(--border)] rounded-sm overflow-hidden relative">
                             {isMultiGrade && ach.grades!.slice(0, -1).map((g: any, i: number) => {
@@ -707,3 +688,5 @@ export default function AchievementLedger({ sotData, trackerState, collapsedSect
     </section>
   );
 }
+
+export default memo(AchievementLedger);

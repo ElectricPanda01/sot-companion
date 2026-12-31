@@ -29,6 +29,57 @@ export interface PinnedAchievement {
   rewards?: string[];
   rewardItems?: SotdbRewardItem[];
   grades?: { name: string; requirement: string }[];
+  sotdbId?: number;
+  /** Direct sotdb.gg commendation page, when the catalog crawl found one. */
+  url?: string;
+}
+
+export interface MediaItem {
+  url: string;
+  type: "image" | "video";
+}
+
+/** An unlock is stored as a plain name; very old sessions stored objects. */
+export type UnlockItem = string | { name?: string; completed?: boolean };
+
+export interface SnapshotUnlock {
+  name: string;
+  progress: number;
+  maxProgress: number;
+  completed?: boolean;
+}
+
+export interface SessionSnapshot {
+  gold: number;
+  doubloons: number;
+  ancient_coins: number;
+  factions: Record<string, number>;
+  commendations: SnapshotUnlock[];
+  achievements: SnapshotUnlock[];
+}
+
+export interface FactionAdvancement {
+  faction: string;
+  levels_gained: number;
+  new_level: number;
+}
+
+export interface SessionSummary {
+  status?: string;
+  timestamp?: string;
+  duration_minutes?: number;
+  notes?: string;
+  exclude_from_average?: boolean;
+  currencies_earned?: { gold?: number; doubloons?: number; ancient_coins?: number };
+  faction_advancement?: FactionAdvancement[];
+  new_unlocks?: { commendations?: UnlockItem[]; achievements?: UnlockItem[] };
+  media?: MediaItem[];
+  eventLogs?: EventLog[];
+}
+
+export interface SessionAnalysis {
+  current_session?: SessionSummary;
+  error?: string;
 }
 
 export interface EventLog {
@@ -48,7 +99,7 @@ export interface CustomSettings {
 }
 
 export interface TrackerState {
-  currentSessionStats?: any;
+  currentSessionStats?: SessionAnalysis | null;
   dailyGoals: DailyGoal[];
   pinnedAchievements: PinnedAchievement[];
   customGoals: DailyGoal[];
@@ -57,9 +108,9 @@ export interface TrackerState {
   sessionStartTime?: string;
   sessionNotes?: string;
   sessionExcludeFromAverage?: boolean;
-  baselineSnapshot?: any;
-  sessionHistory?: any[];
-  sessionMedia?: { url: string; type: "image"|"video" }[];
+  baselineSnapshot?: SessionSnapshot | null;
+  sessionHistory?: SessionAnalysis[];
+  sessionMedia?: MediaItem[];
   sessionRemovedUnlocks?: {
     commendations?: string[];
     achievements?: string[];
@@ -101,6 +152,23 @@ export interface SotProfileData {
   };
   factions: FactionProgress[];
   achievements: PinnedAchievement[];
+  hourglass?: HourglassStats | null;
+}
+
+export interface HourglassAllegiance {
+  level: number;
+  /** 0–1 progress towards the next level. */
+  progress: number;
+  shipsSunk: number;
+  battles: number;
+  wins: number;
+  /** 0–100, or null when no battles are recorded. */
+  winRate: number | null;
+}
+
+export interface HourglassStats {
+  servants: HourglassAllegiance;
+  guardians: HourglassAllegiance;
 }
 
 export interface SotCalendarEvent {

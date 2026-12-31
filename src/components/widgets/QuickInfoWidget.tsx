@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { HelpCircle, X, Compass, Anchor, Sparkles, MapPin, Navigation, Ship, ArrowLeft, Construction, Info, ChevronRight, Skull, CloudLightning, ExternalLink, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, Flame, ShieldAlert, LifeBuoy, FileText, AlertTriangle, Dices } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import React, { useState } from "react";
+import { useBodyScrollLock, useEscapeKey } from "../../hooks/common";
+import { HelpCircle, X, Compass, Sparkles, MapPin, ArrowLeft, Construction, Info, ChevronRight, Skull, CloudLightning, ExternalLink, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, Flame, ShieldAlert, LifeBuoy, FileText, AlertTriangle, Dices } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { WeaponGenerator } from "./WeaponGenerator";
 
 type InfoTopic = "directory" | "fast_travel" | "black_screens" | "sailor_knowledge" | "support_reports" | "weapon_generator";
@@ -11,27 +12,8 @@ export const QuickInfoWidget: React.FC = () => {
 
   const stormTrackerUrl = "https://www.merfolkslullaby.com/map?tab=weather";
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (activeTopic !== "directory") {
-          setActiveTopic("directory");
-        } else {
-          setIsOpen(false);
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, activeTopic]);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(() => (activeTopic !== "directory" ? setActiveTopic("directory") : setIsOpen(false)), isOpen);
 
   const handleOpenModal = () => {
     setActiveTopic("directory");
@@ -418,7 +400,7 @@ export const QuickInfoWidget: React.FC = () => {
                         </p>
                         <div className="pt-2 border-t border-[var(--border)] text-base space-y-1">
                           <div className="text-[var(--text-main)] font-bold">Daily Windows (UTC):</div>
-                          <div className="text-[var(--text-muted)]">• 18:00 – 19:00 UTC</div>
+                          <div className="text-[var(--text-muted)]">• 17:00 – 18:00 UTC</div>
                           <div className="text-[var(--text-muted)]">• 01:00 – 02:00 UTC</div>
                         </div>
                       </div>

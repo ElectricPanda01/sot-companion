@@ -1,5 +1,7 @@
 import { useResize } from "../hooks/useResize";
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useStopwatch } from "../hooks/useStopwatch";
+import { useBodyScrollLock, useEscapeKey } from "../hooks/common";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   Timer, 
@@ -46,7 +48,8 @@ const SOT_EVENTS_LIST = [
   "Other..."
 ];
 
-const formatTime = (totalSeconds: number) => {
+const formatTime = (rawSeconds?: number) => {
+  const totalSeconds = Math.max(0, Math.floor(Number(rawSeconds) || 0));
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
@@ -74,32 +77,15 @@ export default function EventStopwatch({
 }: EventStopwatchProps) {
   const { size, startResize } = useResize("stopwatch_widget_size", 800);
 
-  const [stopwatchTime, setStopwatchTime] = useState(0);
-  const [isStopwatchRunning, setIsStopwatchRunning] = useState(false);
+  const stopwatch = useStopwatch("sot-event-stopwatch", isOpen);
+  const toggleStopwatch = stopwatch.toggle;
   const [selectedEventTag, setSelectedEventTag] = useState("Fort of Fortune");
   const [customEventName, setCustomEventName] = useState("");
   const [crewSize, setCrewSize] = useState(2);
   const [stopwatchNotes, setStopwatchNotes] = useState("");
   const [searchLogText, setSearchLogText] = useState("");
-
-  const stopwatchIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    if (isStopwatchRunning) {
-      stopwatchIntervalRef.current = setInterval(() => {
-        setStopwatchTime((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (stopwatchIntervalRef.current) {
-        clearInterval(stopwatchIntervalRef.current);
-      }
-    }
-    return () => {
-      if (stopwatchIntervalRef.current) {
-        clearInterval(stopwatchIntervalRef.current);
-      }
-    };
-  }, [isStopwatchRunning]);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(onClose, isOpen);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -114,12 +100,13 @@ export default function EventStopwatch({
       }
       if (e.code === "Space") {
         e.preventDefault();
-        setIsStopwatchRunning((prev) => !prev);
+        if (e.repeat) return;
+        toggleStopwatch();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, toggleStopwatch]);
 
   const handleSaveEventLog = () => {
     const finalEventName = selectedEventTag === "Other..." && customEventName.trim()
@@ -130,15 +117,14 @@ export default function EventStopwatch({
       id: "log_" + Date.now(),
       eventName: finalEventName,
       crewSize: crewSize,
-      durationSeconds: stopwatchTime,
+      durationSeconds: stopwatch.read(),
       notes: stopwatchNotes.trim(),
       timestamp: new Date().toISOString()
     };
 
     onSaveLog(newLog);
 
-    setStopwatchTime(0);
-    setIsStopwatchRunning(false);
+    stopwatch.reset();
     setStopwatchNotes("");
     setCustomEventName("");
   };
@@ -209,9 +195,9 @@ export default function EventStopwatch({
                 
                 <div className="w-full flex items-center justify-between border-b border-[var(--border)]/60 pb-1.5 shrink-0">
                   <div className="flex items-center gap-1.5">
-                    <span className={`w-1.5 h-1.5 rounded-full ${isStopwatchRunning ? "bg-emerald-400 animate-pulse" : "bg-amber-500"}`}></span>
+                    <span className={`w-1.5 h-1.5 rounded-full ${stopwatch.running ? "bg-emerald-400 animate-pulse" : "bg-amber-500"}`}></span>
                     <span className="text-base font-mono text-[var(--text-muted)]/70 uppercase tracking-widest">
-                      {isStopwatchRunning ? "Clock Active" : "Clock Paused"}
+                      {stopwatch.running ? "Clock Active" : "Clock Paused"}
                     </span>
                   </div>
                 </div>
@@ -219,7 +205,7 @@ export default function EventStopwatch({
                 <div className="flex-1 flex flex-col items-center justify-center py-4">
                   
                   <div className="font-mono text-4xl md:text-5xl font-extrabold text-[var(--accent)] tracking-widest tabular-nums mb-1 select-none drop-shadow-[0_0_12px_rgba(212,175,55,0.15)]">
-                    {formatTime(stopwatchTime)}
+                    {formatTime(stopwatch.seconds)}
                   </div>
 
                   <span className="text-base font-mono text-[var(--text-muted)]/70 uppercase tracking-tight">
@@ -228,9 +214,9 @@ export default function EventStopwatch({
                 </div>
 
                 <div className="flex gap-2 w-full shrink-0">
-                  {isStopwatchRunning ? (
+                  {stopwatch.running ? (
                     <button
-                      onClick={() => setIsStopwatchRunning(false)}
+                      onClick={stopwatch.pause}
                       className="flex-1 py-1.5 px-3 bg-amber-600 hover:bg-amber-500 text-black rounded-sm font-mono font-bold text-base flex items-center justify-center gap-1 uppercase transition cursor-pointer shadow-md active:scale-95"
                     >
                       <Pause className="w-3 h-3" />
@@ -238,7 +224,7 @@ export default function EventStopwatch({
                     </button>
                   ) : (
                     <button
-                      onClick={() => setIsStopwatchRunning(true)}
+                      onClick={stopwatch.start}
                       className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-black rounded-sm font-mono font-bold text-base flex items-center justify-center gap-1 uppercase transition cursor-pointer shadow-md shadow-emerald-950/20 active:scale-95"
                     >
                       <Play className="w-3 h-3" />
@@ -248,8 +234,7 @@ export default function EventStopwatch({
 
                   <button
                     onClick={() => {
-                      setIsStopwatchRunning(false);
-                      setStopwatchTime(0);
+                      stopwatch.reset();
                     }}
                     className="flex-1 py-1.5 px-3 bg-[var(--bg-card)] hover:bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border)] rounded-sm font-mono font-medium text-base flex items-center justify-center gap-1 uppercase transition cursor-pointer active:scale-95"
                     title="Reset timer"
@@ -343,9 +328,9 @@ export default function EventStopwatch({
                 <button
                   type="button"
                   onClick={handleSaveEventLog}
-                  disabled={stopwatchTime === 0}
+                  disabled={stopwatch.seconds === 0}
                   className={`w-full py-1.5 rounded-sm font-mono font-bold text-base uppercase flex items-center justify-center gap-1 tracking-wider transition-all duration-200 cursor-pointer ${
-                    stopwatchTime > 0
+                    stopwatch.seconds > 0
                       ? "bg-gradient-to-r from-amber-600 to-yellow-500 hover:from-amber-500 hover:to-yellow-400 text-black shadow-lg shadow-amber-500/10 active:scale-[0.99]"
                       : "bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-muted)]/50 cursor-not-allowed"
                   }`}

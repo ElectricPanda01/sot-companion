@@ -1,44 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React from "react";
+import { useNow } from "../../hooks/common";
 
-const getRelativeSyncTime = (syncedAtStr: string | undefined, now: Date) => {
-  if (!syncedAtStr) return "Not Synced";
-  try {
-    const syncedAt = new Date(syncedAtStr);
-    const diffMs = Math.max(0, now.getTime() - syncedAt.getTime());
-    const diffSecs = Math.floor(diffMs / 1000);
-    
-    if (diffSecs < 60) {
-      return `Synced ${diffSecs}s ago`;
-    }
-    const diffMins = Math.floor(diffSecs / 60);
-    
-    if (diffMins < 60) {
-      return `Synced ${diffMins}m ago`;
-    }
-    
-    const diffHours = Math.floor(diffMins / 60);
-    const remainingMins = diffMins % 60;
-    
-    if (diffHours < 24) {
-      return `Synced ${diffHours}h ${remainingMins}m ago`;
-    }
-    
-    const diffDays = Math.floor(diffHours / 24);
-    return `Synced ${diffDays}d ago`;
-  } catch (e) {
-    return "Invalid Date";
-  }
-};
+function relative(iso: string | undefined, now: Date, label: string) {
+  if (!iso) return "Not Synced";
+  const then = new Date(iso);
+  if (isNaN(then.getTime())) return "Invalid Date";
+  const secs = Math.floor(Math.max(0, now.getTime() - then.getTime()) / 1000);
+  const mins = Math.floor(secs / 60);
+  const hours = Math.floor(mins / 60);
+  const ago =
+    secs < 60 ? `${secs}s` : mins < 60 ? `${mins}m` : hours < 24 ? `${hours}h ${mins % 60}m` : `${Math.floor(hours / 24)}d`;
+  return `${label ? `${label} ` : ""}${ago} ago`;
+}
 
-export const TimeAgo: React.FC<{ syncedAt?: string }> = ({ syncedAt }) => {
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  return <>{getRelativeSyncTime(syncedAt, now)}</>;
+/** "Synced 3m ago", refreshed every second (only this text node re-renders). */
+export const TimeAgo: React.FC<{ syncedAt?: string; label?: string }> = ({ syncedAt, label = "Synced" }) => {
+  const now = useNow(1000);
+  return <>{relative(syncedAt, now, label)}</>;
 };
