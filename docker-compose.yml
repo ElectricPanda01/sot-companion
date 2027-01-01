@@ -6,7 +6,9 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "5070:5070"
+      # The port you open in the browser. Set APP_PORT in .env, or change 5070 before the "}" here.
+      # Leave the last 5070 alone: that one is inside the container.
+      - "${APP_PORT:-5070}:5070"
     env_file: .env
     environment:
       HOST: 0.0.0.0

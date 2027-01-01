@@ -14,11 +14,13 @@ You need Docker with Compose. On Synology that is Container Manager.
 4. In that folder, run `docker compose up -d --build`.
 5. Open `http://your-nas:5070` and enter the token once.
 
+**Another port:** set `APP_PORT` in `.env`, for example `APP_PORT=8090`, and run the command in step 4 again. Then open `http://your-nas:8090`. If you use the sync bookmark or helper, set them up again with the new address.
+
 If the log says the data folder can't be written to, uncomment `user:` in `docker-compose.yml` and set it to the folder's owner.
 
 **Update:** replace the files, keep `.env` and `data`, and run the same command again.
 
-**HTTPS:** optional. Point your NAS's reverse proxy at port 5070. HTTPS also lets phones install the app to the home screen.
+**HTTPS:** optional. Point your NAS's reverse proxy at that port. HTTPS also lets phones install the app to the home screen.
 
 ## Run It on Windows
 
