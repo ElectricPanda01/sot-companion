@@ -1,7 +1,6 @@
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import "@fontsource-variable/archivo/wdth.css";
-import "@fontsource/skranji/latin-700.css";
 import "./tokens.css";
 import "./app.css";
 import { Calendar } from "./pages/calendar.tsx";

@@ -69,19 +69,20 @@ function DoneMeter() {
       <span>
         <b class="num">{n(done)}</b> of {n(total)} done
       </span>
-      <i style={{ "--p": `${p}%` }} />
       <b class="num">{p}%</b>
     </a>
   );
 }
 
-/** Twelve hours on a ruler, starting an hour ago, with the Gold Rush hours in gold. */
+/** The Gold Rush hours of the next half day on a ruler. Left out when there are none, such as while an event has them switched off. */
 function Strip() {
   const hours = 12;
   const from = Math.floor(now.value / HOUR) * HOUR - HOUR;
   const to = from + hours * HOUR;
   const at = (t: number) => ((Math.min(to, Math.max(from, t)) - from) / (to - from)) * 100;
   const events = state.value!.events;
+  const rushes = goldRushWindows(from, to, events).filter((w) => !w.suspendedBy && w.end > now.value);
+  if (!rushes.length) return null;
   const box = (s: number, e: number) => ({ left: `${at(s)}%`, width: `${at(e) - at(s)}%` });
   return (
     <div class="strip">
@@ -96,11 +97,9 @@ function Strip() {
         {Array.from({ length: hours }, () => (
           <i />
         ))}
-        {goldRushWindows(from, to, events)
-          .filter((w) => !w.suspendedBy)
-          .map((w) => (
-            <u style={box(w.start, w.end)} title="Gold Rush" />
-          ))}
+        {rushes.map((w) => (
+          <u style={box(w.start, w.end)} title="Gold Rush" />
+        ))}
       </div>
       <div class="now" style={{ left: `${at(now.value)}%` }} />
     </div>

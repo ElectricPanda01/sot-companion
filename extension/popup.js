@@ -16,7 +16,7 @@ async function draw() {
   const signIn = s.state === "sign-in";
   $("pirate").textContent = s.pirate || "Companion Sync";
   $("last").textContent = ago(s.lastSync);
-  $("status").textContent = s.offline || s.message || (s.state === "syncing" ? "Reading your profile" : s.enabled ? `Syncs every ${s.minutes === 1 ? "minute" : `${s.minutes} minutes`} while this browser is open` : "Automatic sync is off in your companion's settings");
+  $("status").textContent = s.offline || s.message || (s.state === "syncing" ? "Reading your profile" : s.enabled ? `Syncs every ${s.minutes === 1 ? "minute" : `${s.minutes} minutes`} during your session` : s.waiting ? "Waiting for a session to start in your companion" : "Automatic sync is off in your companion's settings");
   $("status").className = s.offline || s.state === "error" ? "bad" : signIn ? "" : "mut";
   $("signin").hidden = !signIn;
   $("sync").disabled = s.state === "syncing";

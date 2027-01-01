@@ -42,11 +42,11 @@ Install [Node.js](https://nodejs.org) 24 or newer and double-click `start.cmd`. 
 Under Settings, Sync:
 
 - **Bookmark:** one click on your Sea of Thieves profile page. Works with a NAS and needs nothing installed.
-- **Browser extension:** syncs by itself while Edge or Chrome is open on your PC. See [extension/README.md](extension/README.md).
+- **Browser extension:** syncs by itself during your sessions, while Edge or Chrome is open on your PC. See [extension/README.md](extension/README.md).
 - **Sync helper:** the same without an open browser, as a small program with its own sign-in. See [agent/README.md](agent/README.md).
 - **By hand:** paste or upload a profile export.
 
-Session totals come from comparing syncs, so sync before you start and before you end a session.
+Session totals come from comparing syncs. The extension and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
 
 ## Event Calendar
 

@@ -1,242 +1,327 @@
 /**
- * Emblems drawn the way the game shows them: the level in the middle, the distinction on a ribbon at the bottom,
- * and progress to the next level as the bright part of the rim, clockwise from the top.
- * The frames are this app's own drawings after the game's; the small company marks are the files in public/emblems.
+ * Emblems drawn after the ones in the game: the level in the middle, the distinction on a ribbon at the bottom, and
+ * progress to the next level as the bright part of the rim, clockwise from the top.
+ * They are this app's own drawings. The small company marks are the files in public/emblems.
  */
 import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { Guild } from "../../shared/types.ts";
+import { Digits, Roman } from "./numerals.tsx";
 
-const ROMAN = ["", "I", "II", "III", "IV", "V"];
-const CREAM = "#f1ead6";
+const CREAM = "#eeead9";
 
-/* Outlines on a 200 by 200 canvas, clockwise from the top centre. */
-const ROUND = "M100 4 126 8 130 5 152 17 170 32 186 54 184 60 194 78 196 104 190 128 182 144 176 142 162 166 158 196 112 192 104 197 98 192 42 196 38 166 22 142 17 146 8 122 4 98 8 72 18 50 34 28 56 12 62 15 78 7Z";
-const SQUARE = "M100 6 150 4 155 11 161 4 195 6 193 74 188 79 194 86 195 128 190 134 195 140 194 194 66 193 58 188 52 195 6 194 8 62 14 56 7 50 5 6 44 7 48 12 54 6Z";
-const HEXAGON = "M100 4 114 11 112 16 120 15 191 51 192 94 187 99 192 105 191 152 138 178 134 184 128 183 100 197 82 188 76 190 70 181 9 152 8 110 13 104 8 98 9 51 70 20 78 21 80 14Z";
-const BANNER = "M74 5 126 5 128 25 186 49 187 82 195 92 190 112 194 124 187 134 187 156 158 169 160 196 40 196 42 169 13 156 13 134 6 122 10 108 5 92 13 80 14 49 72 25Z";
-const STAR = "M100 3 120 23 126 19 142 17 154 27 150 42 162 50 161 57 197 100 158 150 154 158 161 168 158 192 116 187 100 198 84 187 42 192 39 168 46 158 42 150 3 100 39 57 38 50 50 42 46 27 58 17 74 19 80 23Z";
-const HEPTAGON = "M100 4 128 17 134 25 140 21 183 45 190 60 197 104 186 130 176 151 160 165 162 195 112 192 104 197 97 192 38 195 40 165 24 151 12 128 3 104 10 60 17 45 72 15Z";
-const COG = "M100 4 144 4 155 22 180 24 180 48 196 58 196 95 191 100 197 106 196 143 180 153 178 178 153 179 143 196 57 196 47 179 22 178 20 153 4 143 4 104 8 98 4 92 4 58 20 48 20 24 45 22 56 4Z";
-const SHIELD = "M100 3 130 9 158 8 166 18 181 42 191 90 189 132 182 160 158 172 158 190 112 197 100 193 88 197 42 190 42 172 18 160 11 132 9 90 19 42 34 18 42 8 70 9Z";
-
-/** The part of the canvas swept clockwise from the top, `p` from 0 to 1. */
-function sweep(p: number) {
-  if (p >= 1) return "M-50-50H250V250H-50Z";
-  const at = (a: number) => `${100 + 200 * Math.sin(a)} ${100 - 200 * Math.cos(a)}`;
-  const steps = Math.ceil(p * 12);
-  return `M100 100 100-100 ${Array.from({ length: steps }, (_, k) => at(((k + 1) / steps) * p * 2 * Math.PI)).join(" ")}Z`;
+/** The area swept clockwise from the top around a centre, `p` from 0 to 1. */
+function sweep(p: number, [x, y]: [number, number]) {
+  const at = (a: number) => `${x + 500 * Math.sin(a)} ${y - 500 * Math.cos(a)}`;
+  const steps = Math.max(1, Math.ceil(p * 12));
+  return `M${x} ${y} ${x} ${y - 500} ${Array.from({ length: steps }, (_, k) => at(((k + 1) / steps) * p * 2 * Math.PI)).join(" ")}Z`;
 }
 
-const inset = (s: number, y = 100) => `translate(100 ${y}) scale(${s}) translate(-100 -${y})`;
-const Both = ({ children }: { children: ComponentChildren }) => (
+/** Draws something and its mirror image, left and right of x. */
+const Both = ({ x, children }: { x: number; children: ComponentChildren }) => (
   <>
     <g>{children}</g>
-    <g transform="matrix(-1 0 0 1 200 0)">{children}</g>
+    <g transform={`matrix(-1 0 0 1 ${2 * x} 0)`}>{children}</g>
   </>
 );
-const Mark = ({ id, x = 100, y = 34, size = 36, pale }: { id: string; x?: number; y?: number; size?: number; pale?: boolean }) => <image class={pale ? "pale" : undefined} href={`/emblems/${id}.png`} x={x - size / 2} y={y - size / 2} width={size} height={size} />;
-const Bone = ({ at, fill = "#b9a98a", line = "#15120f" }: { at: string; fill?: string; line?: string }) => (
-  <path transform={at} d="M-5-17C-14-16-15-27-7-27-7-35 5-34 2-27 11-30 14-18 5-17L5 17C14 18 11 30 2 27 5 34-7 35-7 27-15 27-14 16-5 17Z" fill={fill} stroke={line} stroke-width="3" />
+const Mark = ({ id, x, y, size, pale }: { id: string; x: number; y: number; size: number; pale?: boolean }) => <image class={pale ? "pale" : undefined} href={`/emblems/${id}.png`} x={x - size / 2} y={y - size / 2} width={size} height={size} />;
+/** A bone from one point to another. */
+function Bone({ from, to, fat = 9, fill, line = "#121013" }: { from: [number, number]; to: [number, number]; fat?: number; fill: string; line?: string }) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const l = Math.hypot(dx, dy);
+  const end = (s: number) => `L${l - s} ${-fat * 0.7} ${l - s * 0.7} ${-fat * 1.7} ${l - s * 0.2} ${-fat * 1.6} ${l} ${-fat * 0.5} ${l - s * 0.15} 0 ${l} ${fat * 0.7} ${l - s * 0.3} ${fat * 1.7} ${l - s * 0.8} ${fat * 1.5} ${l - s} ${fat * 0.7}`;
+  const s = fat * 2;
+  return (
+    <path
+      transform={`translate(${from.join(" ")}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
+      d={`M${s} ${-fat * 0.7}${end(s)}L${s} ${fat * 0.7} ${s * 0.7} ${fat * 1.7} ${s * 0.2} ${fat * 1.5} 0 ${fat * 0.5} ${s * 0.2} 0 0 ${-fat * 0.7} ${s * 0.3} ${-fat * 1.7} ${s * 0.8} ${-fat * 1.5}Z`}
+      fill={fill}
+      stroke={line}
+      stroke-width="5"
+      stroke-linejoin="round"
+      paint-order="stroke"
+    />
+  );
+}
+/** A band with a dark edge, open at both ends. */
+const Band = ({ d, w, c, line = "#15101a" }: { d: string; w: number; c: string; line?: string }) => (
+  <g fill="none" stroke-linejoin="miter">
+    <path d={d} stroke={line} stroke-width={w + 10} />
+    <path d={d} stroke={c} stroke-width={w} />
+  </g>
 );
 
 interface Look {
+  /** Middle of the emblem. Every path is in the same 480 unit wide space. */
+  at: [number, number];
   shape: string;
   rim: string;
   dim: string;
-  /** Rim of a finished company. */
+  /** Rim once the company is finished. */
   full?: string;
-  plate: string;
-  ribbon: string;
-  /** Numeral on the ribbon. */
-  ink: string;
+  width?: number;
+  /** The outline the rim follows, without the small nicks, which would otherwise show on its inner side too. */
+  line?: string;
+  plate: [top: string, bottom: string];
+  edge: string;
+  ribbon?: { y: number; main: string; tail: string; trim: string; ink: string };
+  level: [x: number, y: number, height: number];
   art: ComponentChildren;
   /** Shown instead of the level once it can't rise any further. */
   symbol: ComponentChildren;
 }
+
+/** Leaves of the Hunter's Call wreath: two strands twisting up the left side. */
+const WREATH = Array.from({ length: 10 }, (_, k) => {
+  const a = ((206 + k * 14) * Math.PI) / 180;
+  const at = (r: number) => `${(278 + r * Math.sin(a)).toFixed(1)} ${(222 - r * Math.cos(a)).toFixed(1)}`;
+  const turn = (a * 180) / Math.PI - 270;
+  return { a: `translate(${at(163)}) rotate(${turn + 20})`, b: `translate(${at(143)}) rotate(${turn + 20})` };
+});
+
 const LOOKS: Record<string, Look> = {
-  "gold-hoarders": {
-    shape: ROUND, rim: "#e3bf4c", dim: "#5d5138", full: "#77643a", plate: "#33261c", ribbon: "#48b98f", ink: "#f3ec55",
+  "reapers-bones": {
+    at: [272, 240],
+    shape: "M188 12 236 10 241 16 262 13 272 18 286 12 347 18 351 32 345 68 481 124 487 158 482 168 501 181 507 212 500 232 494 237 498 290 489 300 486 322 470 331 477 372 462 384 396 412 410 432 418 466 330 464 318 456 272 462 258 452 240 462 190 462 186 469 132 466 136 444 148 414 78 380 62 366 65 314 50 306 46 276 51 238 38 210 40 184 62 164 60 128 78 114 150 88 190 76 199 66Z",
+    rim: "#e8452a", dim: "#4d434e", full: "#6e6072", width: 27, plate: ["#2a2024", "#171420"], edge: "#16131d",
+    ribbon: { y: 363, main: "#c9330b", tail: "#8f2413", trim: "#e7b64a", ink: "#f2cf52" },
+    level: [272, 246, 108],
     art: (
       <>
-        <Both>
-          <path d="M82 26C62 28 44 42 36 58L46 68C54 54 66 44 82 40Z" fill="#3f9d7c" stroke="#15120f" stroke-width="3" />
-          <path d="M34 72C28 88 28 104 32 118" fill="none" stroke="#3f9d7c" stroke-width="8" />
-          <path d="M52 62 42 56M44 78 31 74M42 96 28 97M45 114 32 119M52 130 42 139" stroke="#e7dc4a" stroke-width="5" />
+        <Both x={272}>
+          <Band d="M232 84 104 138V318L92 366 176 402" w={20} c="#c2380f" />
+          <Band d="M232 112 122 156V322L104 350 156 374" w={13} c="#e7b64a" />
         </Both>
-        <circle cx="100" cy="94" r="48" fill="#241a14" stroke="#8d7440" stroke-width="3" />
-        <Mark id="gold-hoarders" y={33} size={40} />
+        <path d="M176 166 212 153 238 162 272 186 308 160 336 151 368 164 352 206 384 262 372 304 346 330H198L170 304 162 254 190 206Z" fill="#3d3120" />
+        <path d="M190 206 162 254 170 304 198 330H346L372 304 384 262 372 240Q270 300 176 232Z" fill="#1c1a22" />
+        <Both x={272}>
+          <path d="M116 186 138 170 153 180 150 212 128 236 113 222Z" fill="#8f8d84" stroke="#16131d" stroke-width="6" />
+          <path d="M74 184 88 167 108 176 114 208 104 232 110 262 90 306 74 303 84 254 76 228 68 204Z" fill="#8f8d84" stroke="#16131d" stroke-width="6" />
+          <path d="M108 246 132 252 138 286 156 322 138 316 118 288Z" fill="#8f8d84" stroke="#16131d" stroke-width="6" />
+          <path d="M80 188 90 174 102 182 100 206 84 208ZM110 232 130 236 132 250 108 244ZM122 190 138 178 144 186 130 204Z" fill="#b8b6ab" />
+        </Both>
+        <path d="M216 48 236 42 242 132 226 136ZM326 48 308 42 302 132 318 136Z" fill="#7b6a3f" stroke="#16131d" stroke-width="6" />
+        <path d="M238 42H306L304 142 290 148 282 138 272 158 260 142 240 132Z" fill="#ee3a14" stroke="#16131d" stroke-width="6" />
+        <path d="M252 64H292L278 88 292 110H252L266 88Z" fill="none" stroke="#f3c244" stroke-width="7" />
+        <path d="M262 106 272 94 282 106Z" fill="#f3c244" />
       </>
     ),
     symbol: (
-      <g fill="#e9df4a" stroke="#241a14" stroke-width="3" stroke-linejoin="round">
-        <path d="M70 92C70 70 80 66 100 66 120 66 130 70 130 92Z" />
-        <path d="M68 92H132V120L128 124H72L68 120Z" />
-        <path d="M78 68V122M122 68V122M68 92H132" fill="none" stroke-width="4" />
-        <path d="M92 86H108V102L100 108 92 102Z" />
-      </g>
+      <>
+        <Bone from={[320, 198]} to={[220, 300]} fat={13} fill="#f0bf30" line="#1c1a22" />
+        <Bone from={[220, 198]} to={[320, 300]} fat={13} fill="#f0bf30" line="#1c1a22" />
+      </>
     ),
   },
-  "order-of-souls": {
-    shape: HEXAGON, rim: "#e0606b", dim: "#6a2c34", full: "#a8454e", plate: "#3a1a24", ribbon: "#c3545f", ink: "#5ff0cd",
+  "gold-hoarders": {
+    at: [278, 254],
+    shape: "M278 18 332 24 346 48 356 38 402 60 442 92 478 140 502 195 513 250 508 310 490 362 462 406 422 440 426 470 420 483 338 485 331 466 325 483 300 490 222 488 150 486 132 490 128 455 136 435 100 400 73 350 81 344 62 310 46 268 45 236 49 195 61 168 92 110 140 66 200 34 248 21Z",
+    line: "M278 18 332 24 402 60 442 92 478 140 502 195 513 250 508 310 490 362 462 406 422 440 420 485 300 490 222 488 150 486 132 490 128 455 136 435 100 400 73 350 62 310 46 268 45 236 49 195 61 168 92 110 140 66 200 34 248 21Z",
+    rim: "#d9bd45", dim: "#5a5138", full: "#5f5638", width: 26, plate: ["#3b2c29", "#33252a"], edge: "#241a1b",
+    ribbon: { y: 386, main: "#4fce9c", tail: "#35906e", trim: "#e5dc4e", ink: "#eee75a" },
+    level: [278, 246, 104],
     art: (
       <>
-        <Both>
-          <path d="M94 24 30 57V112C40 100 52 80 62 66L88 48Z" fill="#a33b47" stroke="#200c12" stroke-width="3" />
-          <path d="M44 54 38 92M58 47 50 76M72 40 64 60" stroke="#d98a8f" stroke-width="5" />
-          <path d="M30 122 52 116 50 146 32 138Z" fill="#c9a8ad" stroke="#200c12" stroke-width="3" />
-          <path d="M56 82 64 68M52 108 58 96" stroke="#45d9b6" stroke-width="5" />
+        <Both x={278}>
+          <path d="M134 134C160 98 200 74 242 68L244 102C206 108 176 124 152 156L134 148Z" fill="#4dae86" stroke="#241a1b" stroke-width="6" />
+          <path d="M144 138C172 108 206 92 243 87" fill="none" stroke="#e5dc4e" stroke-width="7" />
+          <path d="M108 142 128 134 138 150 168 162 150 184 118 188 124 168Z" fill="#35906e" stroke="#241a1b" stroke-width="6" />
+          <path d="M128 322 146 344 190 342 150 394 116 386 130 366 104 352Z" fill="#35906e" stroke="#241a1b" stroke-width="6" />
+          <path d="M102 172 128 177 128 206M102 318 128 312 128 286" fill="none" stroke="#e5dc4e" stroke-width="7" />
+          <path d="M104 203 117 216 104 229 90 216ZM98 243 107 253 98 263 89 253ZM104 281 117 294 104 308 90 294Z" fill="#e5dc4e" />
         </Both>
-        <path d="M100 50 146 76V122L120 138H80L54 122V76Z" fill="#26111a" />
-        <path d="M100 18 116 28V44L108 50V58H92V50L84 44V28Z" fill="#45d9b6" stroke="#200c12" stroke-width="3" />
-        <path d="M100 25 110 35 100 45 90 35Z" fill="#200c12" />
-        <path d="M100 30 105 35 100 40 95 35Z" fill="#45d9b6" />
+        <path d="M222 138 206 160 160 186 138 238 150 292 176 332H384L410 292 420 236 400 186 356 156 330 150 318 134 300 152H262L244 142Z" fill="#6f4519" />
+        <path d="M138 238 150 292 176 332H384L410 292 420 236Q280 306 138 238Z" fill="#3b2423" />
+        <path d="M222 138 206 160 160 186 138 238 150 292 176 332M384 332 410 292 420 236 400 186 356 156 330 150 318 134 300 152H262L244 142 222 138" fill="none" stroke="#8a5620" stroke-width="5" />
+        <path fill-rule="evenodd" d="M281 50 301 74 288 96V138H274V130L257 133V121L274 118V111L260 113V102L274 99V96L261 74ZM281 64 272 75 281 86 290 75Z" fill="#eee75a" stroke="#33252a" stroke-width="7" paint-order="stroke" />
       </>
     ),
     symbol: (
-      <g fill="#45d9b6" stroke="#200c12" stroke-width="3" stroke-linejoin="round">
-        <path d="M100 62C120 62 128 74 126 88 125 96 119 98 118 102V112H82V102C81 98 75 96 74 88 72 74 80 62 100 62Z" />
-        <path d="M84 84 97 86 95 96 86 97ZM116 84 103 86 105 96 114 97ZM100 97 104 104H96Z" fill="#200c12" stroke="none" />
-        <path d="M92 103V112M100 105V112M108 103V112" />
-        <path d="M78 126 124 108 132 112 88 130Z" />
+      <g fill="#eee75a">
+        <path fill-rule="evenodd" d="M232 192 252 186 262 192H296L306 186 328 192 352 236H210ZM248 204 240 222H262L272 212H288L298 222H322L312 204 298 206 288 200H270L262 206ZM281 212 288 220 281 228 274 220Z" />
+        <path fill-rule="evenodd" d="M208 244H354V280H336V286H226V280H208ZM232 254V278H240L246 262V278H256V254ZM266 254 272 274 281 284 291 274 296 254ZM306 254V278H316V262L322 278H330V254Z" />
+        <path d="M218 294H344V302H218Z" />
       </g>
     ),
   },
   "merchant-alliance": {
-    shape: SQUARE, rim: "#00b9ec", dim: "#0c6077", full: "#0f7a97", plate: "#0b3742", ribbon: "#1b94b5", ink: "#9fe9ff",
+    at: [284, 234],
+    shape: "M52 4 200 8 286 3 364 6 394 30 402 6 514 5 517 130 512 210 517 290 506 310 516 326 520 462 342 460 302 465 54 462 52 320 58 206 50 110 62 104 52 96Z",
+    line: "M52 4 200 8 286 3 364 6 514 5 517 130 512 210 517 290 520 462 342 460 302 465 54 462 52 320 58 206 50 110Z",
+    rim: "#0cbcec", dim: "#0a6272", full: "#0a7288", width: 25, plate: ["#0b3e48", "#0a353f"], edge: "#0b3e48",
+    ribbon: { y: 360, main: "#1b93bd", tail: "#0b6a80", trim: "#35c5ea", ink: "#8fdcf0" },
+    level: [284, 222, 110],
     art: (
       <>
-        <g fill="none" stroke="#1698ba" stroke-width="6">
-          <path d="M28 68V28H68M132 28H172V68M172 134V172H152M48 172H28V134" />
-          <path d="M40 66V40H64M136 40H160V66M160 134V158M40 134V158" stroke="#127c98" stroke-width="5" />
-        </g>
-        <path d="M76 47 58 53 47 76V120L58 142H142L153 120V76L142 53 124 47Z" fill="#0a2c36" />
-        <Both>
-          <path d="M78 41 54 47 39 74V122L54 148" fill="none" stroke="#a8702c" stroke-width="5" />
-          <path d="M80 50 61 55 48 78V118L60 142" fill="none" stroke="#d9ccab" stroke-width="5" />
+        <Both x={284}>
+          <path d="M110 74H176V104H142V140H110ZM110 388H170V360H142V324H110Z" fill="#0b6f84" />
+          <path d="M106 142V69H188M106 320V392H170" fill="none" stroke="#1ba9cc" stroke-width="10" />
+          <path d="M132 142V94H172M132 320V366H150" fill="none" stroke="#0b3e48" stroke-width="7" />
+          <Band d="M224 72H196L182 116 114 164V296L184 340" w={10} c="#b87a30" line="#0a353f" />
+          <Band d="M236 92H208L196 126 139 174V286L196 326" w={12} c="#d9cfb8" line="#0a353f" />
+          <path d="M214 142 172 176V232" fill="none" stroke="#12616c" stroke-width="9" />
         </Both>
-        <circle cx="100" cy="38" r="20" fill="#0b3742" />
-        <Mark id="merchant-alliance" y={37} size={40} pale />
+        <circle cx="284" cy="80" r="50" fill="#0b3e48" />
+        <Mark id="merchant-alliance" x={284} y={78} size={104} pale />
       </>
     ),
-    symbol: <Mark id="merchant-alliance" y={96} size={72} />,
+    symbol: <Mark id="merchant-alliance" x={284} y={222} size={170} />,
   },
-  "reapers-bones": {
-    shape: BANNER, rim: "#f04a30", dim: "#4f4450", full: "#75616f", plate: "#15100f", ribbon: "#c33a12", ink: "#ffc928",
+  "order-of-souls": {
+    at: [272, 233],
+    shape: "M271 1 300 12 462 78 471 73 506 96 503 180 507 190 506 355 384 412 404 436 418 458 330 462 308 452 284 464 262 451 240 464 136 462 130 432 150 410 38 358 41 186 50 178 38 168 38 96Z",
+    line: "M271 1 300 12 462 78 506 96 503 180 506 355 384 412 404 436 418 458 330 462 308 452 284 464 262 451 240 464 136 462 130 432 150 410 38 358 41 186 38 96Z",
+    rim: "#e0606b", dim: "#5c2a32", full: "#7d3136", width: 27, plate: ["#43212e", "#2c1724"], edge: "#3a1a26",
+    ribbon: { y: 360, main: "#bd5f66", tail: "#9b3b43", trim: "#d0bccb", ink: "#35e0bb" },
+    level: [272, 222, 104],
     art: (
       <>
-        <Both>
-          <path d="M76 42 38 60V150L66 164" fill="none" stroke="#c2340f" stroke-width="11" />
-          <path d="M78 53 50 67V146L66 155" fill="none" stroke="#f0a92a" stroke-width="5" />
-          <path d="M20 86 30 76 44 80 46 94 38 100 42 128 34 146 28 130 30 104 20 98Z" fill="#8c8276" stroke="#15100f" stroke-width="3" />
+        <Both x={272}>
+          <path d="M86 126 166 92 190 74 218 78 208 118 152 158 86 206Z" fill="#a84047" stroke="#3a1a26" stroke-width="5" />
+          <path d="M114 116 112 184M146 102 142 162M176 86 168 144" stroke="#3a1a26" stroke-width="5" />
+          <path d="M88 270 158 312 186 352 150 368 90 330Z" fill="#a84047" stroke="#3a1a26" stroke-width="5" />
+          <path d="M108 288 124 352M134 302 156 360" stroke="#3a1a26" stroke-width="5" />
+          <path d="M86 206 104 188 156 152 158 164 110 198 88 218ZM176 124 192 120 186 134 174 136Z" fill="#22e3bb" />
+          <path d="M112 334 130 352 128 362 114 352Z" fill="#22e3bb" />
         </Both>
-        <path d="M62 72 78 66 90 72 100 66 110 72 122 66 138 72 136 104 124 132H76L64 104Z" fill="#33281a" />
-        <path d="M76 12H124V58L100 70 76 58Z" fill="#8a5b22" stroke="#15100f" stroke-width="3" />
-        <path d="M82 12H118V58L108 54 100 64 92 54 82 58Z" fill="#d2390f" />
-        <path d="M90 20H110L102 34 110 48H90L98 34ZM96 24 100 31 104 24Z" fill="#ffc928" fill-rule="evenodd" />
+        <path d="M206 118 238 102 302 98 326 118 370 132 402 200 390 268 350 306H192L154 268 142 206 176 148Z" fill="#3f4a44" stroke="#3a1a26" stroke-width="12" stroke-linejoin="round" />
+        <path d="M143 212 154 268 192 306H350L390 268 401 206Q276 282 143 212Z" fill="#2b2029" />
+        <Both x={272}>
+          <path d="M88 214 118 204 124 272 96 254Z" fill="#c9b6c6" stroke="#3a1a26" stroke-width="5" />
+          <path d="M105 212V256" stroke="#3a1a26" stroke-width="6" />
+          <circle cx="146" cy="216" r="8" fill="#22e3bb" stroke="#3a1a26" stroke-width="5" />
+        </Both>
+        <path fill-rule="evenodd" d="M254 42 290 42 310 64 302 88 288 92 284 110 272 104 260 110 256 92 242 88 232 64ZM248 67 271 52 294 67 271 84Z" fill="#22e3bb" stroke="#3a1a26" stroke-width="8" paint-order="stroke" />
+        <path d="M262 67 271 60 280 67 271 74Z" fill="#22e3bb" />
       </>
     ),
     symbol: (
-      <g>
-        <Bone at="translate(100 100) rotate(-45) scale(1.02)" fill="#ffc928" line="#241a10" />
-        <Bone at="translate(100 100) rotate(45) scale(1.02)" fill="#ffc928" line="#241a10" />
-      </g>
+      <path
+        fill-rule="evenodd"
+        d="M272 142 308 148 322 172 319 204 310 216 300 220 302 240 290 250 281 244 272 254 262 244 253 250 241 240 244 220 233 216 224 204 222 172 236 148ZM236 190 260 186 264 204 248 214 236 206ZM308 190 284 186 280 204 296 214 308 206ZM272 210 280 226H264ZM284 142 280 166 288 180 284 166 292 144Z"
+        fill="#22e3bb"
+      />
     ),
-  },
-  "athenas-fortune": {
-    shape: STAR, rim: "#12f3cd", dim: "#3f6a68", full: "#3c8f85", plate: "#1b1c33", ribbon: "#0f857c", ink: "#9ff8e8",
-    art: (
-      <>
-        <Both>
-          <path d="M72 48 32 100 54 134" fill="none" stroke="#136f6c" stroke-width="12" />
-          <path d="M78 58 46 100 62 126" fill="none" stroke="#25c7b2" stroke-width="5" />
-        </Both>
-        <Mark id="athenas-fortune" y={38} size={42} />
-      </>
-    ),
-    symbol: <Mark id="athenas-fortune" y={98} size={78} />,
   },
   "hunters-call": {
-    shape: HEPTAGON, rim: "#9fcad8", dim: "#45626a", full: "#64858d", plate: "#1a282a", ribbon: "#a8956e", ink: "#eef0e2",
+    at: [278, 232],
+    shape: "M278 1 330 22 345 42 358 35 462 90 469 130 513 205 505 245 509 262 484 330 462 382 415 405 426 440 418 462 330 456 300 465 262 458 215 462 140 462 132 455 138 405 106 388 76 330 48 290 44 215 56 160 88 92 95 76Z",
+    line: "M278 1 330 22 462 90 469 130 513 205 505 245 509 262 484 330 462 382 415 405 426 440 418 462 330 456 300 465 262 458 215 462 140 462 132 455 138 405 106 388 76 330 48 290 44 215 56 160 88 92Z",
+    rim: "#93bfcd", dim: "#4d646a", full: "#64838c", width: 26, plate: ["#182b2e", "#15282b"], edge: "#15282b",
+    ribbon: { y: 360, main: "#a39468", tail: "#7b6a46", trim: "#cdbf92", ink: "#b9c9d6" },
+    level: [278, 220, 110],
     art: (
       <>
-        <circle cx="100" cy="96" r="52" fill="#121d1f" />
-        <Both>
-          <path d="M80 34C42 44 26 102 62 148" fill="none" stroke="#120f0b" stroke-width="17" />
-          <path d="M80 34C42 44 26 102 62 148" fill="none" stroke="#a48a5e" stroke-width="12" />
-          <path d="M80 34C42 44 26 102 62 148" fill="none" stroke="#5d4a30" stroke-width="12" stroke-dasharray="5 9" />
+        <Both x={278}>
+          {WREATH.map(({ a, b }, k) => (
+            <g stroke="#15282b" stroke-width="4">
+              <path transform={a} d="M3-33C13-14 11 12-3 33-13 12-11-14 3-33Z" fill={k % 2 ? "#7d6539" : "#b0a170"} />
+              <path transform={b} d="M3-31C12-13 10 11-3 31-12 11-10-13 3-31Z" fill={k % 2 ? "#b0a170" : "#7d6539"} />
+            </g>
+          ))}
         </Both>
-        <circle cx="100" cy="35" r="20" fill="#1a282a" />
-        <Mark id="hunters-call" y={35} size={38} pale />
+        <path d="M172 182C190 134 232 112 278 112 324 112 366 134 384 182" fill="none" stroke="#4d4526" stroke-width="9" />
+        <circle cx="278" cy="70" r="47" fill="#182b2e" />
+        <Mark id="hunters-call" x={278} y={70} size={96} pale />
       </>
     ),
-    symbol: <Mark id="hunters-call" y={96} size={76} />,
+    symbol: <Mark id="hunters-call" x={278} y={222} size={170} />,
+  },
+  "athenas-fortune": {
+    at: [278, 238],
+    shape: "M278 20 330 73 385 52 398 80 392 120 430 130 446 165 462 185 500 232 475 280 430 330 398 345 390 362 411 375 412 445 345 440 300 442 278 456 250 438 200 445 142 447 150 370 160 350 128 325 120 310 58 233 90 185 118 160 130 125 160 128 158 90 175 60 190 50 220 80Z",
+    rim: "#14f5d3", dim: "#6b7f7d", full: "#2ba894", width: 15, plate: ["#25203c", "#201c34"], edge: "#1b1830",
+    ribbon: { y: 360, main: "#0d7a70", tail: "#0c5360", trim: "#19cfc0", ink: "#45d0c6" },
+    level: [278, 228, 108],
+    art: (
+      <>
+        <Both x={278}>
+          <path d="M206 100 116 232 196 330" fill="none" stroke="#0f6d68" stroke-width="20" />
+          <path d="M182 168 146 232 186 282" fill="none" stroke="#0f6d68" stroke-width="12" />
+          <path d="M202 138 140 232 186 290" fill="none" stroke="#2bcabc" stroke-width="5" />
+        </Both>
+        <path d="M278 46 326 96 278 150 230 96Z" fill="#25203c" />
+        <Mark id="athenas-fortune" x={278} y={103} size={80} />
+      </>
+    ),
+    symbol: <Mark id="athenas-fortune" x={278} y={232} size={170} />,
   },
   "servants-of-the-flame": {
-    shape: COG, rim: "#ff7d2e", dim: "#413e44", plate: "#0c0b0c", ribbon: "", ink: "",
+    at: [283, 259],
+    shape: "M190 38 376 38 408 78 468 80 470 135 504 182 498 262 504 330 470 370 468 440 396 440 376 481 182 480 150 442 102 440 100 375 64 330 69 258 62 180 100 140 102 80 160 78Z",
+    rim: "#ff7d2f", dim: "#433f46", width: 34, plate: ["#0f0e10", "#0f0e10"], edge: "#0f0e10",
+    level: [283, 250, 108],
     art: (
       <>
-        <path d={COG} transform={inset(0.66)} fill="none" stroke="#35343a" stroke-width="16" />
-        <Bone at="translate(54 52) rotate(45) scale(.95)" />
-        <Bone at="translate(146 52) rotate(-45) scale(.95)" />
-        <Bone at="translate(54 148) rotate(-45) scale(.95)" />
-        <path d="M134 138H148V152H134Z" fill="#f09a52" />
-        <Mark id="servants-of-the-flame" y={160} size={44} />
+        <g fill="none" stroke="#39363d" stroke-width="28" stroke-linejoin="miter">
+          <path d="M238 103H318M127 218V302M427 228V308L400 330V388L352 398 330 418" />
+        </g>
+        <Bone from={[224, 100]} to={[126, 204]} fat={11} fill="#bfb692" />
+        <Bone from={[336, 104]} to={[442, 212]} fat={11} fill="#bfb692" />
+        <Bone from={[128, 322]} to={[222, 418]} fat={11} fill="#bfb692" />
+        <path d="M138 118 152 112 166 120 160 138 144 136ZM182 160 198 154 208 168 196 186 180 176ZM400 120 416 116 428 128 420 140 404 138ZM362 166 378 162 384 176 372 186 360 178ZM178 344 200 334 208 346 192 362 180 358ZM138 380 156 374 164 388 152 402 138 396Z" fill="#8d8561" />
+        <path d="M358 334H381V357H358Z" fill="#ef9a4f" />
+        <Mark id="servants-of-the-flame" x={281} y={396} size={92} />
       </>
     ),
-    symbol: <Mark id="servants-of-the-flame" y={92} size={84} />,
+    symbol: <Mark id="servants-of-the-flame" x={283} y={240} size={180} />,
   },
   "guardians-of-fortune": {
-    shape: COG, rim: "#9673ff", dim: "#3b2e5c", plate: "#140d20", ribbon: "", ink: "",
+    at: [277, 259],
+    shape: "M186 38 370 38 402 76 462 80 464 134 498 180 500 230 494 260 499 330 464 366 462 440 396 440 372 481 192 480 150 442 98 440 96 372 58 328 62 262 56 180 96 136 98 80 156 76Z",
+    rim: "#9b7bfb", dim: "#3d3250", width: 34, plate: ["#170d22", "#170d22"], edge: "#170d22",
+    level: [277, 250, 108],
     art: (
       <>
-        <path d={COG} transform={inset(0.72)} fill="none" stroke="#3c2a66" stroke-width="18" />
-        <path d="M54 50H67V63H54ZM133 50H146V63H133ZM54 134H67V147H54ZM133 134H146V147H133Z" fill="#1fd09a" />
-        <Mark id="guardians-of-fortune" y={160} size={44} />
+        <path d="M206 105H352L374 136 418 140 420 186 436 210V308L420 332 418 376 374 382 350 418H208L184 382 138 376 136 332 120 308V210L136 186 138 140 184 136Z" fill="none" stroke="#3f2d68" stroke-width="29" />
+        <path d="M172 158 198 162 196 186 174 184ZM352 160 378 157 376 184 353 186ZM172 334 197 332 198 358 174 360ZM352 332 377 334 376 360 353 358Z" fill="#22c99a" />
+        <Mark id="guardians-of-fortune" x={278} y={394} size={92} />
       </>
     ),
-    symbol: <Mark id="guardians-of-fortune" y={92} size={84} />,
+    symbol: <Mark id="guardians-of-fortune" x={277} y={240} size={180} />,
   },
 };
 
-function Frame({ shape, rim, dim, plate, progress, gap = 0.84, label, children, class: cls = "" }: { shape: string; rim: string; dim: string; plate: string; progress: number; gap?: number; label: string; children: ComponentChildren; class?: string }) {
+interface FrameProps { look: Pick<Look, "at" | "shape" | "line" | "rim" | "dim" | "width" | "plate" | "edge">; half?: number; progress: number; label: string; children: ComponentChildren; class?: string }
+/** The rim is a stroke along the shape, cut off at its edge, so it is equally wide all the way round. */
+function Frame({ look: { at, shape, line = shape, rim, dim, width = 27, plate, edge }, half = 241, progress, label, children, class: cls = "" }: FrameProps) {
   const id = useId();
   return (
-    <svg class={`crest ${cls}`} viewBox="0 0 200 200" role="img" aria-label={label}>
-      <clipPath id={id}>
-        <path d={sweep(progress)} />
-      </clipPath>
-      <path d={shape} fill={dim} />
-      {progress > 0 && (
-        <g clip-path={`url(#${id})`}>
-          <path d={shape} fill={rim} />
-        </g>
-      )}
-      <path d={shape} transform={inset(gap + 0.03)} fill="#0b0b0d" />
-      <path d={shape} transform={inset(gap - 0.02)} fill={plate} />
-      {children}
+    <svg class={`crest ${cls}`} viewBox={`${at[0] - half} ${at[1] - half} ${2 * half} ${2 * half}`} role="img" aria-label={label}>
+      <defs>
+        <clipPath id={`${id}s`}>
+          <path d={shape} />
+        </clipPath>
+        <clipPath id={`${id}p`}>
+          <path d={sweep(progress, at)} />
+        </clipPath>
+        <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color={plate[0]} />
+          <stop offset="1" stop-color={plate[1]} />
+        </linearGradient>
+      </defs>
+      <g clip-path={`url(#${id}s)`}>
+        <path d={shape} fill={`url(#${id}g)`} />
+        <path d={line} fill="none" stroke={edge} stroke-width={width * 2 + 18} />
+        {children}
+        <path d={line} fill="none" stroke={dim} stroke-width={width * 2} />
+        {progress > 0 && <path d={line} fill="none" stroke={rim} stroke-width={width * 2} clip-path={`url(#${id}p)`} />}
+      </g>
     </svg>
   );
 }
 
-const Level = ({ children, y = 97 }: { children: number; y?: number }) => {
-  const size = [64, 64, 64, 50, 40][String(children).length] ?? 36;
-  return (
-    <text x="100" y={y + size * 0.36} font-size={size} fill={CREAM} class="lv">
-      {children}
-    </text>
-  );
-};
-const Ribbon = ({ fill, ink, text, y = 0, size = 30 }: { fill: string; ink: string; text: string; y?: number; size?: number }) => (
-  <g transform={`translate(0 ${y})`}>
-    <Both>
-      <path d="M62 150 46 148 48 168 36 176 40 183 66 181Z" fill={fill} stroke="#0e0c0d" stroke-width="4" stroke-linejoin="round" />
-      <path d="M62 150 46 148 48 168 36 176 40 183 66 181Z" fill="#0006" />
+/** The ribbon with the distinction, folded back at both ends. */
+const Ribbon = ({ x, y, main, tail, trim, ink, line, value }: NonNullable<Look["ribbon"]> & { x: number; line: string; value: number }) => (
+  <g transform={`translate(${x} ${y})`} stroke={line} stroke-width="7" stroke-linejoin="round">
+    <Both x={0}>
+      <path d="M-94-2-118 4-112 60-130 66H-66V34Z" fill={tail} />
+      <path d="M-128-4-92-9V6L-122 9ZM-124 62-68 59-64 72-122 74Z" fill={trim} stroke-width="5" />
     </Both>
-    <path d="M56 139Q100 131 144 139L141 175Q100 167 59 175Z" fill={fill} stroke="#0e0c0d" stroke-width="4" stroke-linejoin="round" />
-    <text x="100" y={153 + size * 0.36} font-size={size} fill={ink} class="lv">
-      {text}
-    </text>
+    <path d="M-90-32Q-88-41-80-41 0-50 80-41 88-41 88-32L86 41Q0 32-88 41Z" fill={main} />
+    <g stroke="none">
+      <Roman value={value} x={0} y={-2} height={54} fill={ink} line={line} />
+    </g>
   </g>
 );
 
@@ -244,11 +329,12 @@ export function CompanyCrest({ id, level, distinction, progress, maxed }: { id: 
   const l = LOOKS[id];
   if (!l) return null;
   const label = maxed ? (distinction ? `Distinction ${distinction}, finished` : "Finished") : `Level ${level}${distinction ? `, distinction ${distinction}` : ""}, ${Math.floor(progress * 100)}% to the next level`;
+  const [x, y, height] = l.level;
   return (
-    <Frame shape={l.shape} rim={l.rim} dim={maxed ? (l.full ?? l.rim) : l.dim} plate={l.plate} progress={maxed ? 0 : progress} label={label} class={maxed ? "maxed" : ""}>
+    <Frame look={maxed ? { ...l, dim: l.full ?? l.rim } : l} progress={maxed ? 0 : progress} label={label} class={maxed ? "maxed" : ""}>
       {l.art}
-      {maxed ? l.symbol : <Level>{level}</Level>}
-      {distinction > 0 && l.ribbon && <Ribbon fill={l.ribbon} ink={l.ink} text={ROMAN[distinction]} />}
+      {maxed ? l.symbol : <Digits value={level} x={x} y={y} height={height} most={196} fill={CREAM} />}
+      {distinction > 0 && l.ribbon && <Ribbon {...l.ribbon} x={l.at[0]} line={l.edge} value={distinction} />}
     </Frame>
   );
 }
@@ -262,61 +348,80 @@ const tintOf = (words: string) => TINTS.find(([re]) => re.test(words.split(",")[
 
 const Jester = (
   <>
-    <g stroke="#0d1119" stroke-width="2.500" stroke-linejoin="round">
-      <path d="M90 84C84 68 94 58 110 62 104 66 105 76 109 84L100 94Z" />
-      <path d="M100 104 80 101C81 89 73 88 69 101 60 86 69 69 84 75 94 79 99 88 100 104Z" />
-      <path d="M100 104 120 101C119 89 127 88 131 101 140 86 131 69 116 75 106 79 101 88 100 104Z" />
-      <path d="M81 106Q100 100 119 106L117 113Q100 107 83 113Z" />
-    </g>
-    <circle cx="68" cy="107" r="4.500" />
-    <circle cx="132" cy="107" r="4.500" />
-    <circle cx="114" cy="62" r="4.500" />
-    <path d="M85 116Q100 110 115 116L117 125 110 131V140L105 136 100 141 95 136 90 140V131L83 125ZM88 121 96 122 93 128ZM112 121 104 122 107 128ZM100 128 103 133H97Z" fill-rule="evenodd" />
+    <path d="M198 330C188 298 206 274 236 277 262 280 272 298 279 314 262 300 250 296 240 301 222 305 206 314 198 330Z" />
+    <path d="M226 262C225 245 244 238 264 243 292 251 302 276 304 301L287 310C281 291 270 283 252 283 263 270 250 258 226 262Z" />
+    <path d="M294 310C302 288 326 276 346 285 367 296 374 318 371 340 361 322 349 309 334 307 319 305 308 314 300 325Z" />
+    <circle cx="194" cy="346" r="11" />
+    <circle cx="217" cy="260" r="10" />
+    <circle cx="373" cy="352" r="10" />
+    <path d="M285 311 297 323 285 335 273 323Z" />
+    <path fill-rule="evenodd" d="M241 350C240 336 256 327 270 336L285 347 300 336C314 327 331 336 331 350 331 364 320 369 314 375L312 390 304 386 299 399 292 392 286 405 279 392 271 399 267 386 258 390 256 375C250 369 241 364 241 350ZM256 349 271 346 275 356 264 367 255 360ZM315 349 300 346 296 356 307 367 316 360ZM285 364 292 376H278Z" />
   </>
 );
 const Revellers = (
   <>
-    <circle cx="88" cy="88" r="7" />
-    <circle cx="112" cy="88" r="7" />
-    <path d="M80 96 68 84 72 79 84 90 94 96V116L98 142H90L87 122 82 142H74L80 116Z" />
-    <path d="M120 96 132 84 128 79 116 90 106 96V116L102 142H110L113 122 118 142H126L120 116Z" />
-    <path d="M58 74 70 68 76 79 64 85ZM142 74 130 68 124 79 136 85Z" />
-    <path d="M94 100H106V107H94Z" />
+    <circle cx="262" cy="274" r="13" />
+    <path d="M298 268 312 260 326 268 322 284 308 288 299 281Z" />
+    <path d="M192 240 216 254 206 278 182 264ZM371 240 347 254 357 278 381 264Z" />
+    <path d="M222 268 234 292 252 290H274L280 306 272 330 276 348 290 396 276 398 262 352 250 398 234 396 240 350 226 356 222 344 246 330 250 308 228 300 210 274Z" />
+    <path d="M342 268 330 292 302 290 288 300 290 332 288 356 292 398 308 398 312 366 322 392 336 388 328 340 330 308 352 276Z" />
   </>
 );
-const Skull = (
-  <path d="M100 76C120 76 128 88 126 102 125 110 118 112 117 116V130L108 126 100 131 92 126 83 130V116C82 112 75 110 74 102 72 88 80 76 100 76ZM84 98 96 100 94 110 86 111ZM116 98 104 100 106 110 114 111ZM100 112 104 119H96Z" fill-rule="evenodd" />
-);
+const Skull = <path fill-rule="evenodd" d="M284 242C330 242 350 272 345 306 342 326 326 330 324 340V374L304 364 284 378 264 364 244 374V340C242 330 226 326 223 306 218 272 238 242 284 242ZM246 296 274 300 270 324 250 326ZM322 296 294 300 298 324 318 326ZM284 330 294 346H274Z" />;
 const guildIcon = (words: string) => (/jester/i.test(words) ? Jester : /tankard|figures/i.test(words) ? Revellers : Skull);
+
+const GUILD: Pick<Look, "at" | "shape" | "width"> = {
+  at: [283, 293],
+  shape: "M282 20 340 30 406 50 462 40 482 78 512 130 531 200 537 270 531 360 514 462 441 503V560L366 548 322 567H242L200 548 122 560V503L52 464 35 360 29 270 35 200 54 130 84 78 104 40 160 50 228 28Z",
+  width: 27,
+};
 
 export function GuildCrest({ g }: { g: Guild }) {
   const tint = tintOf(g.colours);
   const mix = (p: number, c: string) => `color-mix(in oklab, ${tint} ${p}%, ${c})`;
-  const level = g.level - g.distinction * 100;
+  const ink = "#07080a";
+  const main = mix(84, "#1a2228");
+  const soft = mix(36, ink);
   return (
-    <Frame shape={SHIELD} rim={tint} dim={mix(34, "#101722")} plate="#08090b" progress={g.progress} gap={0.87} label={`Level ${g.level}, ${Math.floor(g.progress * 100)}% to the next level`}>
-      <g fill={mix(72, "#08090b")} stroke="none">
-        <Both>
-          <path d="M28 63H70L62 73H36ZM38 28C48 34 49 48 44 59H30C37 50 37 38 32 31ZM56 34C64 40 65 50 61 59H49C55 51 54 43 50 37Z" />
-          <path d="M26 78C40 74 46 82 40 90 36 96 28 94 26 104L34 106C36 98 50 98 50 86 50 76 38 70 26 72Z" opacity=".75" />
-          <path d="M36 108 44 104 52 108 54 116 46 120 38 118ZM30 122H54L58 134 52 148 42 154 32 148 26 134ZM36 134 42 140 48 133 46 144 38 144Z" fill-rule="evenodd" />
-        </Both>
-        <path d="M72 28 76 24 128 50 124 56ZM128 28 124 24 72 50 76 56Z" />
-        <path d="M100 16C110 16 114 22 113 29L108 33V39H92V33L87 29C86 22 90 16 100 16ZM92 27H97V31H93ZM108 27H103V31H107Z" fill-rule="evenodd" stroke="#08090b" stroke-width="2" />
-      </g>
-      <path d="M60 158V92Q62 66 84 62H116Q138 66 140 92V158Z" fill={mix(34, "#0d1119")} stroke="#08090b" stroke-width="5" />
-      <g fill={CREAM} transform="translate(0 4)">
-        {guildIcon(g.icon)}
-      </g>
+    <Frame look={{ ...GUILD, rim: tint, dim: mix(30, "#121a26"), plate: [ink, ink], edge: ink }} half={285} progress={g.progress} label={`Level ${g.level}, ${Math.floor(g.progress * 100)}% to the next level`}>
+      <path d="M166 74Q284 34 400 74L338 106H228Z" fill={mix(20, ink)} />
+      <Both x={283}>
+        {/* Ship */}
+        <path d="M90 176 98 132 120 98 118 168ZM126 96 132 76 146 84Z" fill={soft} />
+        <path d="M126 84 150 88Q160 104 156 118L128 120Q136 102 126 84ZM122 124 160 122Q170 142 164 160L128 164Q138 144 122 124Z" fill={main} />
+        <path d="M84 176 112 180 154 176 212 126 216 131 172 184 150 192 92 190Z" fill={main} />
+        {/* Tentacle */}
+        <path d="M66 198C84 186 106 190 112 204 118 220 104 234 90 228M64 206C60 236 78 254 104 258 124 260 142 266 150 282M112 200C126 198 142 204 148 190" fill="none" stroke={soft} stroke-width="13" stroke-linecap="round" />
+        {/* Jar with a grin */}
+        <path d="M62 290 78 270 82 286 74 294ZM102 284 122 262 118 292 108 296ZM84 400 98 408 92 424 82 414ZM136 400 122 408 128 426 138 414Z" fill={main} />
+        <path d="M74 308 118 296 126 314 120 322 144 346C152 372 138 394 112 396 86 396 72 376 76 350L86 334 78 328Z" fill={main} />
+        <path d="M84 356 92 346 98 358 106 344 114 356 124 342 130 354 140 350C140 372 130 386 112 386 96 386 86 374 84 356ZM80 318 120 306 122 311 83 323Z" fill={ink} />
+        <path d="M96 374 104 366 110 376 118 364 124 374 112 381Z" fill={main} />
+        <path d="M76 428 156 450V482L92 458Z" fill={soft} />
+      </Both>
+      <path d="M163 424V268Q164 212 214 198H352Q402 212 403 268V424Z" fill={mix(32, "#141a22")} stroke={ink} stroke-width="8" />
+      {/* Skull over crossed cutlasses */}
+      <Both x={283}>
+        <path d="M222 92Q234 82 246 94L312 138 300 148 236 104 228 110 218 104Z" fill={main} stroke={ink} stroke-width="5" paint-order="stroke" />
+      </Both>
+      <path fill-rule="evenodd" d="M283 50C300 50 307 62 304 76L296 82V94H270V82L262 76C259 62 266 50 283 50ZM268 70 279 71 277 80 269 79ZM298 70 287 71 289 80 297 79Z" fill={main} stroke={ink} stroke-width="6" paint-order="stroke" />
       {g.distinction > 0 && (
         <>
-          <path d="M80 50H120L130 61 120 73H80L70 61Z" fill={mix(70, "#000")} stroke="#08090b" stroke-width="4" />
-          <text x="100" y="69" font-size="19" fill="#08090b" class="lv">
-            {ROMAN[g.distinction]}
-          </text>
+          <path d="M207 176 218 187 207 198 196 187ZM359 176 370 187 359 198 348 187Z" fill={soft} />
+          <path d="M283 146 338 172V206L283 232 228 206V172Z" fill={main} stroke={ink} stroke-width="8" />
+          <Roman value={g.distinction} x={283} y={189} height={42} fill={ink} />
         </>
       )}
-      <Ribbon fill={mix(55, "#fff")} ink="#0c0d10" text={String(level)} y={7} size={32} />
+      <g fill="#fdfcec" transform={g.distinction ? undefined : "translate(0 -24)"}>
+        {guildIcon(g.icon)}
+      </g>
+      <g stroke={ink} stroke-width="7" stroke-linejoin="round">
+        <Both x={283}>
+          <path d="M150 436 200 420 208 516 152 530Z" fill={mix(50, "#3a3f42")} />
+        </Both>
+        <path d="M200 428Q283 444 366 428L362 522Q283 548 204 522Z" fill={mix(50, "#e9ecdf")} />
+      </g>
+      <Digits value={g.level - g.distinction * 100} x={283} y={485} height={66} most={140} fill={ink} />
     </Frame>
   );
 }

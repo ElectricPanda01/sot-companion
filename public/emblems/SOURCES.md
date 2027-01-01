@@ -20,6 +20,6 @@ Copied from the [Sea of Thieves Wiki](https://seaofthieves.wiki.gg), `/images/`,
 | `../currency/doubloons.png` | Bilge_Rat_Doubloons.png |
 | `../currency/ancient-coins.png` | AncientCoin.png |
 
-The level emblems, guild emblems and emissary pennants in `src/ui/crests.tsx`, and `everything.svg`, `general.svg` and `creator-crew.svg`, were drawn for this app. They follow the look of the game's own, which stay Rare's designs.
+The level emblems, guild emblems and emissary pennants in `src/ui/crests.tsx`, the numerals in `src/ui/numerals.tsx`, and `everything.svg`, `general.svg` and `creator-crew.svg`, were drawn for this app. They follow the look of the game's own, which stay Rare's designs.
 
-Fonts: Archivo and Skranji, both under the SIL Open Font License.
+Font: Archivo, under the SIL Open Font License.

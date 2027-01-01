@@ -34,8 +34,6 @@
   --c-creator-crew: #e0a032;
 
   --sans: "Archivo Variable", "Archivo", system-ui, sans-serif;
-  /* Only for company levels and distinctions. */
-  --rank: "Skranji", var(--sans);
 }
 
 :root[data-theme="obsidian"] {

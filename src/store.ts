@@ -95,9 +95,10 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
 }
 
 /** Asks the sync extension or helper for a sync. The extension, if it's in this browser, checks in right away. */
+export const checkIn = () => postMessage({ type: "sot-check-in" }, location.origin);
 export const requestSync = () =>
   act(
-    api("POST", "/helper/sync").then(() => postMessage({ type: "sot-check-in" }, location.origin)),
+    api("POST", "/helper/sync").then(checkIn),
     "Sync requested",
   );
 

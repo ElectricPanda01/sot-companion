@@ -5,6 +5,7 @@ import type { LevelGain, Media, Money, Session, Unlock } from "../shared/types.t
 import { publish } from "./bus.ts";
 import { MEDIA_DIR } from "./config.ts";
 import { all, get, readKv, run } from "./db.ts";
+import { requestAutoSync } from "./helper.ts";
 
 /** What the profile looked like at one moment, kept so a session can be measured against it. */
 export interface Snapshot extends Money { lifetimeGold?: number | null; levels: Record<string, number>; done: string[] }
@@ -71,10 +72,21 @@ interface Row {
   spent: string; track: string | null;
 }
 
-function resultOf(r: Row): SessionResult {
-  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, spent: JSON.parse(r.spent), levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks) };
+function measure(r: Row): SessionResult {
   const now = snapshot();
   return r.baseline && now ? compare(JSON.parse(r.baseline), now, r.track ? JSON.parse(r.track) : null, lookupUnlock, JSON.parse(r.removed)) : EMPTY;
+}
+
+/** Writes a finished session's totals. What it was measured from is no longer needed then, unless one more sync is coming. */
+const store = (r: Row, res: SessionResult, more = false) =>
+  run(
+    "UPDATE sessions SET gold = ?, doubloons = ?, ancient_coins = ?, spent = ?, levels = ?, unlocks = ?, baseline = ?, track = ? WHERE id = ?",
+    res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.spent), JSON.stringify(res.levels), JSON.stringify(res.unlocks), more ? r.baseline : null, more ? r.track : null, r.id,
+  );
+
+function resultOf(r: Row): SessionResult {
+  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, spent: JSON.parse(r.spent), levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks) };
+  return measure(r);
 }
 
 function toSession(r: Row, media: Media[]): Session {
@@ -106,10 +118,25 @@ export function activeSession(): Session | null {
 
 const changed = () => publish("state", "sessions");
 
+/**
+ * Syncing by itself only happens during a session, so the profile can be days old when one starts. The sync asked for
+ * at the start therefore becomes the starting point, and the one asked for at the end is still counted.
+ */
+const EDGE = 2 * 60_000;
+let edge: { id: number; at: "start" | "end"; until: number } | null = null;
+const markEdge = (id: number, at: "start" | "end") => void (edge = requestAutoSync() ? { id, at, until: Date.now() + EDGE } : null);
+function takeEdge() {
+  const e = edge && edge.until > Date.now() ? edge : null;
+  edge = null;
+  return e;
+}
+
 export function startSession() {
   if (activeSession()) throw new SessionError("A session is already running.");
   const base = snapshot();
+  run("UPDATE sessions SET baseline = NULL, track = NULL WHERE ended_at IS NOT NULL");
   run("INSERT INTO sessions (started_at, baseline) VALUES (?, ?)", new Date().toISOString(), base && JSON.stringify(base));
+  markEdge(get<{ id: number }>("SELECT id FROM sessions WHERE ended_at IS NULL")!.id, "start");
   changed();
 }
 
@@ -117,8 +144,14 @@ export function startSession() {
 export function onProfileImported() {
   const open = get<Row>("SELECT * FROM sessions WHERE ended_at IS NULL");
   const now = snapshot();
-  if (!open || !now) return;
-  if (!open.baseline) run("UPDATE sessions SET baseline = ?, track = ? WHERE id = ?", JSON.stringify(now), JSON.stringify(startTrack(now)), open.id);
+  if (!now) return;
+  const e = takeEdge();
+  if (e?.at === "end") {
+    const r = get<Row>("SELECT * FROM sessions WHERE id = ? AND ended_at IS NOT NULL AND baseline IS NOT NULL", e.id);
+    if (r) store(r, measure(r));
+  }
+  if (!open) return;
+  if (!open.baseline || (e?.at === "start" && e.id === open.id)) run("UPDATE sessions SET baseline = ?, track = ? WHERE id = ?", JSON.stringify(now), JSON.stringify(startTrack(now)), open.id);
   else run("UPDATE sessions SET track = ? WHERE id = ?", JSON.stringify(follow(open.track ? JSON.parse(open.track) : startTrack(JSON.parse(open.baseline)), now)), open.id);
 }
 
@@ -134,11 +167,9 @@ export function addLifetimeGold() {
 export function endSession(id: number) {
   const r = row(id);
   if (r.ended_at) throw new SessionError("That session has already ended.");
-  const res = resultOf(r);
-  run(
-    "UPDATE sessions SET ended_at = ?, gold = ?, doubloons = ?, ancient_coins = ?, spent = ?, levels = ?, unlocks = ?, baseline = NULL, track = NULL WHERE id = ?",
-    new Date().toISOString(), res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.spent), JSON.stringify(res.levels), JSON.stringify(res.unlocks), id,
-  );
+  markEdge(id, "end");
+  store(r, measure(r), !!edge);
+  run("UPDATE sessions SET ended_at = ? WHERE id = ?", new Date().toISOString(), id);
   changed();
 }
 
@@ -174,7 +205,8 @@ export function patchSession(id: number, patch: SessionPatch) {
     // Unlocks imported from the old app may have no id, so they are matched by name.
     const gone = (u: Unlock) => (u.id ?? u.name) === patch.removeUnlock;
     if (r.ended_at) run("UPDATE sessions SET unlocks = ? WHERE id = ?", JSON.stringify((JSON.parse(r.unlocks) as Unlock[]).filter((u) => !gone(u))), id);
-    else run("UPDATE sessions SET removed = ? WHERE id = ?", JSON.stringify([...new Set([...JSON.parse(r.removed), patch.removeUnlock])]), id);
+    // Kept for a running session, and for one that is still waiting for its last sync.
+    if (!r.ended_at || r.baseline) run("UPDATE sessions SET removed = ? WHERE id = ?", JSON.stringify([...new Set([...JSON.parse(r.removed), patch.removeUnlock])]), id);
   }
   changed();
 }

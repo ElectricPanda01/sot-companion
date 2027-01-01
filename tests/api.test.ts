@@ -202,6 +202,36 @@ test("the sync helper gets its settings and one sync request", async () => {
   assert.equal((await beat()).body.syncNow, false);
 });
 
+test("syncing by itself only runs during a session, and covers its start and end", async () => {
+  const beat = async () => (await call("POST", "/helper/heartbeat", { state: "idle", message: "" })).body;
+  const sync = (gold: number) => call("POST", "/import", pirate(gold));
+  await sync(1000);
+  let b = await beat();
+  assert.deepEqual([b.enabled, b.waiting, b.syncNow], [false, true, false]);
+  await call("POST", "/sessions");
+  b = await beat();
+  assert.deepEqual([b.enabled, b.waiting, b.syncNow], [true, false, true], "one sync is asked for at the start");
+  await sync(50_000); // earned before the session, but not synced until now
+  assert.equal((await state()).session.gold, 0);
+  await sync(51_000);
+  assert.equal((await state()).session.gold, 1000);
+  const { id } = (await state()).session;
+  await call("POST", `/sessions/${id}/end`);
+  b = await beat();
+  assert.deepEqual([b.enabled, b.syncNow], [false, true], "and one at the end");
+  const gold = async () => (await call("GET", "/sessions")).body.find((s: any) => s.id === id).gold;
+  await sync(53_500);
+  assert.equal(await gold(), 3500, "the last sync still counts");
+  await sync(90_000);
+  assert.equal(await gold(), 3500, "later ones don't");
+  await call("PATCH", "/settings", { syncEnabled: false });
+  await call("POST", "/sessions");
+  b = await beat();
+  assert.deepEqual([b.enabled, b.waiting, b.syncNow], [false, false, false], "nothing when it's switched off");
+  await call("POST", `/sessions/${(await state()).session.id}/end`);
+  await call("PATCH", "/settings", { syncEnabled: true });
+});
+
 test("no codes are given out when no password is set", async () => {
   assert.equal((await call("POST", "/pair")).status, 400);
   assert.equal((await state()).locked, false);

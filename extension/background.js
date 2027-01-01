@@ -6,7 +6,7 @@
 const GAME = "https://www.seaofthieves.com";
 const PROFILE = `${GAME}/profile/overview`;
 const PARTS = ["achievements", "balance", "captaincy", "chest", "flameheart", "overview", "piratelord", "reputation", "seasons-progress"];
-const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false };
+const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, waiting: false, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false };
 
 const load = () => chrome.storage.local.get(START);
 const save = (values) => chrome.storage.local.set(values);
@@ -117,7 +117,7 @@ async function beat(act = true) {
   if (s.state === "syncing" && !busy) await save({ state: (s.state = "idle") }); // stopped halfway
   try {
     const want = await post(s.server, s.token, "/helper/heartbeat", { state: s.state === "idle" && !s.enabled ? "paused" : s.state, message: s.message });
-    await save({ offline: "", enabled: want.enabled, minutes: want.minutes });
+    await save({ offline: "", enabled: want.enabled, waiting: !!want.waiting, minutes: want.minutes });
     if (want.syncNow) void sync({ asked: true });
     else if (act && want.enabled && Date.now() - s.lastTry >= want.minutes * 60_000) void sync();
   } catch (e) {
@@ -143,7 +143,7 @@ async function bridge(server) {
 const actions = {
   async connect({ server, token }) {
     const want = await post(server, token, "/helper/heartbeat", { state: "idle", message: "" });
-    await save({ ...START, server, token, enabled: want.enabled, minutes: want.minutes });
+    await save({ ...START, server, token, enabled: want.enabled, waiting: !!want.waiting, minutes: want.minutes });
     await bridge(server);
     void sync({ asked: true });
   },

@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^6.0.2",
-    "@fontsource/skranji": "^6.0.0",
     "@preact/preset-vite": "^2.10.6",
     "@preact/signals": "^2.12.0",
     "@types/node": "^26.6.12",

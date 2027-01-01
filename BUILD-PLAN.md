@@ -20,6 +20,6 @@ The design was approved and built. This records what was decided and why.
 - Trading companies: small distinction numeral inside the emblem, in one flat company color (no gradient); level and progress bar underneath. Maxed companies read "Max", glow in the company color and have no progress bar.
 - Milestones live on the Pirate page.
 - Sidebar: starts collapsed to icons with name tooltips, expands to full names with one button, and remembers the choice. No app name label. App version shows above Settings.
-- One clean font throughout. Game-style lettering (Skranji, OFL) only for company distinctions and levels.
+- One clean font throughout. Game-style numerals (drawn for this app) only for levels and distinctions on emblems.
 - Title case for all app text. Commendation descriptions from the game and the user's own notes stay as written.
 - Gold Rush stays small: a countdown and one marked hour.

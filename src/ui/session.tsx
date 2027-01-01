@@ -4,20 +4,21 @@ import { companyById } from "../../shared/companies.ts";
 import { type ShareFormat, shareText, spentText } from "../../shared/share.ts";
 import { ago, clockTime, duration, stopwatchText } from "../../shared/time.ts";
 import type { Media, Session } from "../../shared/types.ts";
-import { act, api, ask, copyText, fly, go, logs, now, say, state, want } from "../store.ts";
+import { act, api, ask, checkIn, copyText, fly, go, logs, now, say, state, want } from "../store.ts";
 import { AutoText, day, Dialog, Emblem, n, Seg, signed, Switch } from "./bits.tsx";
 import { Icon } from "./icons.tsx";
 
-export const startSession = () => act(api("POST", "/sessions"), "Session started");
+export const startSession = () => act(api("POST", "/sessions").then(checkIn), "Session started");
 export async function endSession(s: Session) {
   const synced = state.peek()?.profile?.syncedAt;
+  const auto = state.peek()?.helper.connected && state.peek()?.settings.syncEnabled;
   const fresh = synced && Date.parse(synced) >= Date.now() - 5 * 60_000;
   const ok = await ask({
     title: "End This Session?",
-    text: `${duration((Date.now() - Date.parse(s.startedAt)) / 60_000)} played. ${fresh ? "Your last sync is recent, so the totals are up to date." : `Totals count up to your last sync (${ago(synced)}). Sync first to include everything you earned since.`}`,
+    text: `${duration((Date.now() - Date.parse(s.startedAt)) / 60_000)} played. ${auto ? "One last sync follows, so everything you earned is counted." : fresh ? "Your last sync is recent, so the totals are up to date." : `Totals count up to your last sync (${ago(synced)}). Sync first to include everything you earned since.`}`,
     yes: "End session",
   });
-  if (ok && (await act(api("POST", `/sessions/${s.id}/end`), "Session saved"))) {
+  if (ok && (await act(api("POST", `/sessions/${s.id}/end`).then(checkIn), auto ? "Session saved. Getting your last earnings." : "Session saved"))) {
     fly.value = null;
     go("sessions", String(s.id));
   }

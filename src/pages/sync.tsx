@@ -66,7 +66,8 @@ function Paste({ onDone }: { onDone?: () => void }) {
 function Helper() {
   const h = state.value!.helper;
   const s = settings.value!;
-  const STATES: Record<string, string> = { idle: "Waiting for the next sync", syncing: "Syncing now", "sign-in": "Sign in needed", paused: "Paused", error: "Needs attention" };
+  const rest = !s.syncEnabled ? "Off" : state.value!.session ? "Waiting for the next sync" : "Waiting for a session to start";
+  const STATES: Record<string, string> = { idle: rest, paused: rest, syncing: "Syncing now", "sign-in": "Sign in needed", error: "Needs attention" };
   return (
     <>
       <p>
@@ -76,7 +77,7 @@ function Helper() {
       </p>
       {!h.connected && (
         <>
-          <p class="mut">An extension for Edge or Chrome syncs for you while your browser is open. It uses the sign-in you already have on the game's site.</p>
+          <p class="mut">An extension for Edge or Chrome syncs for you while a session is running and your browser is open. It uses the sign-in you already have on the game's site.</p>
           <ol>
             <li>
               <span>
@@ -103,7 +104,7 @@ function Helper() {
       )}
       {(h.connected || h.lastSeen) && (
         <>
-          <Switch label="Sync automatically" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
+          <Switch label="Sync during sessions" about="Also once when a session starts and once when it ends" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
           <div class="btns">
             <label class="inline">
               Every

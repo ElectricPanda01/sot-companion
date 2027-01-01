@@ -1,6 +1,6 @@
 # Browser Extension
 
-Keeps your companion up to date by itself while Edge or Chrome is open. It uses the sign-in you already have on the Sea of Thieves site.
+Keeps your companion up to date by itself during your sessions, while Edge or Chrome is open. It uses the sign-in you already have on the Sea of Thieves site.
 
 ## Set Up
 
@@ -14,6 +14,7 @@ Pin the extension to see its icon. It shows a mark when it needs you, such as wh
 
 ## Good to Know
 
+- It only syncs by itself while a session is running in the companion, plus once when the session starts and once when it ends.
 - How often it syncs, and whether it does, is set in the companion under Settings, Sync. **Sync Now** works from there and from the icon.
 - It normally reads your profile without showing anything. The first time, and when that doesn't work, it opens your profile in a background tab for a few seconds.
 - While you need to sign in, scheduled syncs don't open tabs.
