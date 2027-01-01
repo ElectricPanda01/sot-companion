@@ -11,10 +11,17 @@ export const signed = (v: number) => `${v > 0 ? "+" : ""}${n(v)}`;
 export const day = (t: string | number, long = false) => new Date(t).toLocaleDateString("en-US", long ? { weekday: "long", month: "long", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
 
 export function Emblem({ id, size }: { id: string; size?: number }) {
-  const { emblem } = companyById(id);
   const style = size ? { width: `${size}px`, height: `${size}px` } : undefined;
-  return emblem ? <img class="em" style={style} alt="" src={`/emblems/${emblem}.png`} /> : <span class="em" style={style} />;
+  return <img class="em" style={style} alt="" src={`/emblems/${id === "everything" ? "everything.svg" : companyById(id).emblem}`} />;
 }
+
+/** Which company something belongs to, as a small badge. */
+export const CompanyTag = ({ id }: { id: string }) => (
+  <span class="co" style={{ "--c": companyColor(id) }}>
+    <Emblem id={id} size={16} />
+    {companyById(id).name}
+  </span>
+);
 
 /** `parts` are 0–1 each; `widths` sets how wide each part is compared with the others. */
 export function Bar({ parts, widths, color, label }: { parts: number[]; widths?: number[]; color: string; label?: string }) {
@@ -40,7 +47,7 @@ export function ItemBar({ item }: { item: Item }) {
 export const About = ({ item }: { item: Item }) => (
   <p>
     {item.description}
-    {item.threshold > 0 && item.threshold < item.target && !item.completed && <span class="next"> Next Grade at {n(item.threshold)}.</span>}
+    {item.threshold > 0 && item.threshold < item.target && !item.completed && <span class="next"> Next grade at {n(item.threshold)}.</span>}
   </p>
 );
 

@@ -13,10 +13,10 @@ function origin(text) {
 document.querySelector("form").onsubmit = async (e) => {
   e.preventDefault();
   const url = origin($("server").value);
-  if (!url) return tell("That Isn't a Web Address.", "bad");
+  if (!url) return tell("That isn't a web address.", "bad");
   // Chrome only shows its question directly after a click, so this comes before anything else.
   const allowed = await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] }).catch(() => false);
-  if (!allowed) return tell("The Extension Needs Your Permission to Reach That Address.", "bad");
+  if (!allowed) return tell("The extension needs your permission to reach that address.", "bad");
   $("connect").disabled = true;
   tell("Connecting");
   const r = await chrome.runtime.sendMessage({ type: "connect", server: url.origin, token: $("token").value.trim() });
@@ -32,7 +32,7 @@ $("disconnect").onclick = async () => {
   await chrome.runtime.sendMessage({ type: "disconnect" });
   $("server").value = $("token").value = "";
   $("disconnect").hidden = true;
-  tell("Disconnected. The Address and Token Were Removed from This Browser.");
+  tell("Disconnected. The address and password were removed from this browser.");
 };
 
 let watching = false;
@@ -40,10 +40,10 @@ async function draw() {
   const s = await chrome.storage.local.get();
   $("signin").hidden = s.state !== "sign-in";
   if (!watching || !s.server) return;
-  if (s.state === "syncing") tell("Connected. Reading Your Profile, Which Can Open a Tab for a Few Seconds.");
-  else if (s.state === "sign-in") tell("Connected. Now Sign In on the Sea of Thieves Site, and the First Sync Runs by Itself.");
+  if (s.state === "syncing") tell("Connected. Reading your profile, which can open a tab for a few seconds.");
+  else if (s.state === "sign-in") tell("Connected. Now sign in on the Sea of Thieves site, and the first sync runs by itself.");
   else if (s.state === "error" || s.offline) tell(s.offline || s.message, "bad");
-  else if (s.lastSync) tell(`Connected and Synced${s.pirate ? ` as ${s.pirate}` : ""}. You Can Close This Tab.`, "good");
+  else if (s.lastSync) tell(`Connected and synced${s.pirate ? ` as ${s.pirate}` : ""}. You can close this tab.`, "good");
 }
 $("signin").onclick = () => chrome.runtime.sendMessage({ type: "signIn" });
 chrome.storage.onChanged.addListener(draw);

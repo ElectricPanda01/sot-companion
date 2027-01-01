@@ -1,23 +1,23 @@
 /** One session: what it earned, its notes and its media. Used by the flyout and the Sessions page. */
 import { useSignal } from "@preact/signals";
 import { companyById } from "../../shared/companies.ts";
-import { type ShareFormat, shareText } from "../../shared/share.ts";
+import { type ShareFormat, shareText, spentText } from "../../shared/share.ts";
 import { ago, clockTime, duration, stopwatchText } from "../../shared/time.ts";
 import type { Media, Session } from "../../shared/types.ts";
 import { act, api, ask, copyText, fly, go, logs, now, say, state, want } from "../store.ts";
 import { AutoText, day, Dialog, Emblem, n, Seg, signed, Switch } from "./bits.tsx";
 import { Icon } from "./icons.tsx";
 
-export const startSession = () => act(api("POST", "/sessions"), "Session Started");
+export const startSession = () => act(api("POST", "/sessions"), "Session started");
 export async function endSession(s: Session) {
   const synced = state.peek()?.profile?.syncedAt;
   const fresh = synced && Date.parse(synced) >= Date.now() - 5 * 60_000;
   const ok = await ask({
     title: "End This Session?",
-    text: `${duration((Date.now() - Date.parse(s.startedAt)) / 60_000)} Played. ${fresh ? "Your Last Sync Is Recent, So the Totals Are Up to Date." : `Totals Count Up to Your Last Sync (${ago(synced)}). Sync First to Include Everything You Earned Since.`}`,
-    yes: "End Session",
+    text: `${duration((Date.now() - Date.parse(s.startedAt)) / 60_000)} played. ${fresh ? "Your last sync is recent, so the totals are up to date." : `Totals count up to your last sync (${ago(synced)}). Sync first to include everything you earned since.`}`,
+    yes: "End session",
   });
-  if (ok && (await act(api("POST", `/sessions/${s.id}/end`), "Session Saved"))) {
+  if (ok && (await act(api("POST", `/sessions/${s.id}/end`), "Session saved"))) {
     fly.value = null;
     go("sessions", String(s.id));
   }
@@ -39,7 +39,7 @@ function Gallery({ s }: { s: Session }) {
     input.value = "";
   };
   const remove = async (m: Media) => {
-    if (await ask({ title: `Delete This ${m.type === "video" ? "Video" : "Picture"}?`, text: "The File Is Removed from the Server and Can't Be Brought Back.", yes: "Delete", danger: true })) {
+    if (await ask({ title: `Delete This ${m.type === "video" ? "Video" : "Picture"}?`, text: "The file is removed from the server and can't be brought back.", yes: "Delete", danger: true })) {
       shown.value = null;
       await act(api("DELETE", `/media/${m.id}`), "Deleted");
     }
@@ -49,13 +49,13 @@ function Gallery({ s }: { s: Session }) {
       <h3>Pictures and Videos</h3>
       <div class="media">
         {s.media.map((m) => (
-          <button aria-label={m.type === "video" ? "Play Video" : "Open Picture"} onClick={() => (shown.value = m)}>
+          <button aria-label={m.type === "video" ? "Play video" : "Open picture"} onClick={() => (shown.value = m)}>
             {m.type === "video" ? <video src={`${m.url}#t=0.1`} preload="metadata" muted /> : <img src={m.url} alt="" loading="lazy" />}
           </button>
         ))}
         <label class="btn">
           <Icon name="plus" />
-          {busy.value || "Add Files"}
+          {busy.value || "Add files"}
           <input type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mov" disabled={!!busy.value} onChange={(e) => add(e.currentTarget)} />
         </label>
       </div>
@@ -80,6 +80,7 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
   want.logs();
   const end = s.endedAt ? Date.parse(s.endedAt) : now.value;
   const timed = (logs.value ?? []).filter((l) => Date.parse(l.at) >= Date.parse(s.startedAt) && Date.parse(l.at) <= end);
+  const bought = spentText(s);
   const open = (id: string | null) => {
     if (!id) return;
     fly.value = null;
@@ -92,13 +93,13 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
           <div>
             <b class="num">{s.endedAt ? duration(s.minutes) : stopwatchText((end - Date.parse(s.startedAt)) / 1000)}</b>
             <span>
-              {clockTime(s.startedAt)} to {s.endedAt ? clockTime(s.endedAt) : "Now"}
+              {clockTime(s.startedAt)} to {s.endedAt ? clockTime(s.endedAt) : "now"}
             </span>
           </div>
         )}
         <div>
           <b class="num">{signed(s.gold)}</b>
-          <span>Gold</span>
+          <span>Gold earned</span>
         </div>
         <div>
           <b class="num">{signed(s.doubloons)}</b>
@@ -107,10 +108,15 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
         {s.ancientCoins !== 0 && (
           <div>
             <b class="num">{signed(s.ancientCoins)}</b>
-            <span>Ancient Coins</span>
+            <span>Ancient coins</span>
           </div>
         )}
       </div>
+      {bought.length > 0 && (
+        <p class="spent" title="Things you bought don't lower what you earned">
+          Spent <b>{bought.join(", ")}</b>
+        </p>
+      )}
       {s.levels.length > 0 && (
         <section>
           <h3>Levels Gained</h3>
@@ -133,7 +139,7 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
                 {u.name}
               </button>
               <span class="mut">{u.kind === "achievement" ? "Achievement" : "Commendation"}</span>
-              <button class="ib" aria-label={`Remove ${u.name} From This Session`} title="Remove From This Session" onClick={() => act(api("PATCH", `/sessions/${s.id}`, { removeUnlock: u.id ?? u.name }))}>
+              <button class="ib" aria-label={`Remove ${u.name} from this session`} title="Remove from this session" onClick={() => act(api("PATCH", `/sessions/${s.id}`, { removeUnlock: u.id ?? u.name }))}>
                 <Icon name="x" />
               </button>
             </div>
@@ -153,7 +159,7 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
       )}
       <section>
         <h3>Notes</h3>
-        <AutoText key={s.id} label="Session Notes" placeholder="What Happened Out There?" rows={short ? 3 : 5} value={s.notes} save={(notes) => act(api("PATCH", `/sessions/${s.id}`, { notes }))} />
+        <AutoText key={s.id} label="Session notes" placeholder="What happened out there?" rows={short ? 3 : 5} value={s.notes} save={(notes) => act(api("PATCH", `/sessions/${s.id}`, { notes }))} />
       </section>
       {!short && <Gallery s={s} />}
     </div>
@@ -175,7 +181,7 @@ export function FixTime({ s, onClose }: { s: Session; onClose: () => void }) {
     const body: { startedAt?: string; endedAt?: string } = {};
     if (start.value !== local(s.startedAt)) body.startedAt = new Date(start.value).toISOString();
     if (s.endedAt && end.value !== local(s.endedAt)) body.endedAt = new Date(end.value).toISOString();
-    if (Object.keys(body).length) void patch(body, "Time Fixed");
+    if (Object.keys(body).length) void patch(body, "Time fixed");
     else onClose();
   };
   return (
@@ -191,14 +197,14 @@ export function FixTime({ s, onClose }: { s: Session; onClose: () => void }) {
             <input class="fld" type="datetime-local" required value={end.value} onInput={(e) => (end.value = e.currentTarget.value)} />
           </label>
         )}
-        {s.endedAt && <p class="mut">{mins > 0 ? `${duration(mins)} Played` : "The End Has to Be After the Start."}</p>}
+        {s.endedAt && <p class="mut">{mins > 0 ? `${duration(mins)} played` : "The end has to be after the start."}</p>}
         <div class="btns">
           <button class="btn p" disabled={!!s.endedAt && !(mins > 0)}>
             Save
           </button>
           {s.edited && (
-            <button type="button" class="btn" onClick={() => patch({ undoTimes: true }, "Original Times Restored")}>
-              Restore Original Times
+            <button type="button" class="btn" onClick={() => patch({ undoTimes: true }, "Original times restored")}>
+              Restore original times
             </button>
           )}
         </div>
@@ -215,7 +221,7 @@ export function ShareDialog({ s, onClose }: { s: Session; onClose: () => void })
   return (
     <Dialog title="Share Session" wide onClose={onClose}>
       <div class="form">
-        <Seg label="Format" value={format.value} options={[{ value: "discord", label: "Discord" }, { value: "markdown", label: "Markdown" }, { value: "plain", label: "Plain Text" }]} onPick={(v) => (format.value = v)} />
+        <Seg label="Format" value={format.value} options={[{ value: "discord", label: "Discord" }, { value: "markdown", label: "Markdown" }, { value: "plain", label: "Plain text" }]} onPick={(v) => (format.value = v)} />
         <div class="two">
           {toggle("money", "Money")}
           {toggle("levels", "Levels")}
@@ -225,7 +231,7 @@ export function ShareDialog({ s, onClose }: { s: Session; onClose: () => void })
         {/* Discord's colour codes are invisible characters, so the preview leaves them out. */}
         <textarea class="fld code" aria-label="Preview" readOnly rows={12} value={text.replace(/\u001b\[[\d;]*m/g, "")} />
         <div class="btns">
-          <button class="btn p" onClick={async () => ((await copyText(text)) ? say("Copied") : say("Your Browser Blocked Copying. Select the Text and Copy It.", true))}>
+          <button class="btn p" onClick={async () => ((await copyText(text)) ? say("Copied") : say("Your browser blocked copying. Select the text and copy it.", true))}>
             Copy
           </button>
         </div>

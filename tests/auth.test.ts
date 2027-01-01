@@ -33,6 +33,20 @@ test("the right token signs in with a cookie that isn't the token", async () => 
   assert.equal((await app.request("/api/state", { headers: { Cookie: `sot_session=${TOKEN}` } })).status, 401);
 });
 
+test("a code signs in one more device, once", async () => {
+  const auth = { "X-App-Token": TOKEN };
+  assert.equal((await app.request("/api/pair", { method: "POST" })).status, 401);
+  const code = async () => ((await (await app.request("/api/pair", { method: "POST", headers: auth })).json()) as { code: string }).code;
+  const first = await code();
+  assert.match(first, /^\d{6}$/);
+  assert.equal((await login(`${first.slice(0, 3)} ${first.slice(3)}`)).status, 200);
+  assert.equal((await login(first)).status, 401, "used up");
+  const second = await code();
+  const wrong = second === "111111" ? "222222" : "111111";
+  for (let k = 0; k < 5; k++) assert.equal((await login(wrong)).status, 401);
+  assert.equal((await login(second)).status, 401, "five wrong tries use it up");
+});
+
 test("guessing is slowed down", async () => {
   let last = 0;
   for (let k = 0; k < 12; k++) last = (await login(`guess ${k}`)).status;

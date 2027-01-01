@@ -29,7 +29,7 @@ function EventDetail({ e }: { e: CalendarEvent }) {
         </p>
         {e.description && <p class="body">{e.description}</p>}
         <div class="btns foot">
-          <Out href={e.link}>Open Event Page</Out>
+          <Out href={e.link}>Open event page</Out>
           <Out href={googleLink(e)}>Add to Google Calendar</Out>
         </div>
       </div>
@@ -59,19 +59,19 @@ export function Calendar() {
       <div class="head">
         <h1>{new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h1>
         <div class="btns">
-          <button class="btn square" aria-label="Previous Month" title="Previous Month" onClick={() => move(-1)}>
+          <button class="btn square" aria-label="Previous month" title="Previous month" onClick={() => move(-1)}>
             <Icon name="left" />
           </button>
           <button class="btn" onClick={() => (shown.value = { y: today.getFullYear(), m: today.getMonth() })}>
             Today
           </button>
-          <button class="btn square" aria-label="Next Month" title="Next Month" onClick={() => move(1)}>
+          <button class="btn square" aria-label="Next month" title="Next month" onClick={() => move(1)}>
             <Icon name="right" />
           </button>
         </div>
-        <span class="mut">{source?.lastSuccess ? `Updated ${ago(source.lastSuccess, now.value)}` : (source?.lastError ?? "Not Downloaded Yet")}</span>
-        <button class="btn" disabled={source?.running} onClick={() => act(api("POST", "/refresh/calendar"), "Updating the Calendar")}>
-          {source?.running ? "Updating" : "Update Now"}
+        <span class="mut">{source?.lastSuccess ? `Updated ${ago(source.lastSuccess, now.value)}` : (source?.lastError ?? "Not downloaded yet")}</span>
+        <button class="btn" disabled={source?.running} onClick={() => act(api("POST", "/refresh/calendar"), "Updating the calendar")}>
+          {source?.running ? "Updating" : "Update now"}
         </button>
       </div>
       {!phone.value && (
@@ -118,7 +118,7 @@ export function Calendar() {
           </ul>
         ) : (
           <Empty>
-            <p>No Events Listed This Month.</p>
+            <p>No events listed this month.</p>
           </Empty>
         ))}
       <Panel title="Gold Rush" class="after">

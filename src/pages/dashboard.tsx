@@ -3,18 +3,18 @@ import type { ComponentType } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { companyById, companyStanding } from "../../shared/companies.ts";
 import { type Block, BLOCKS, type BlockId, blockInfo, changeBlock, COLUMNS, DEFAULT_LAYOUT, movePhone, nudge, type PhoneBlock, phoneFromDesktop, setHidden } from "../../shared/layout.ts";
-import { progressOf } from "../../shared/progress.ts";
 import { countdown, goldRushStatus, goldRushWindows, ledgerReset } from "../../shared/time.ts";
 import type { Allegiance } from "../../shared/types.ts";
 import { act, api, ask, editing, now, phone, saveSettings, settings, state } from "../store.ts";
-import { About, AutoText, Bar, companyColor, Emblem, ItemBar, n, Panel } from "../ui/bits.tsx";
+import { AutoText, companyColor, n, Panel } from "../ui/bits.tsx";
+import { CompanyCrest } from "../ui/crests.tsx";
 import { EventRows } from "../ui/flyouts.tsx";
 import { Icon } from "../ui/icons.tsx";
+import { Pinned } from "../ui/pins.tsx";
 import { goalCount, Goals } from "../ui/tools.tsx";
 
 const HOUR = 3_600_000;
-const ROMAN = ["", "I", "II", "III", "IV", "V"];
-const NoProfile = () => <p class="mut">Sync Your Pirate to Fill This In. The Round Arrows in the Header Start It.</p>;
+const NoProfile = () => <p class="mut">Sync your pirate to fill this in. The round arrows in the header start it.</p>;
 
 function Companies() {
   const all = state.value!.companies.filter((c) => !companyById(c.id).hourglass);
@@ -24,14 +24,10 @@ function Companies() {
   return (
     <div class="ranks">
       {ranked.map(({ c, s }) => (
-        <div class={`rank r-${c.id} ${s.maxed ? "maxed" : ""}`} style={{ "--c": companyColor(c.id) }} title={c.rank}>
-          <div class="badge">
-            <img alt="" src={`/emblems/rank/${c.id}.png`} />
-            {s.distinction > 0 && <b aria-label={`Distinction ${s.distinction}`}>{ROMAN[s.distinction]}</b>}
-          </div>
+        <div class="rank" style={{ "--c": companyColor(c.id) }} title={c.rank}>
+          <CompanyCrest id={c.id} level={s.level} distinction={s.distinction} progress={c.progress} maxed={s.maxed} />
           <strong>{companyById(c.id).name}</strong>
-          <em>{s.maxed ? "Max" : `Level ${s.level}`}</em>
-          {!s.maxed && <Bar parts={[(s.level - 1 + c.progress) / s.of]} color={companyColor(c.id)} />}
+          <small>{s.maxed ? "Finished" : `${Math.floor(c.progress * 100)}% to level ${s.level === s.of ? "1" : s.level + 1}`}</small>
         </div>
       ))}
     </div>
@@ -42,65 +38,50 @@ const won = (wins: number, battles: number) => (battles ? Math.floor((wins / bat
 function Hourglass() {
   const h = state.value!.profile?.hourglass;
   if (!h) return <NoProfile />;
-  const side = (id: string, a: Allegiance) => (
-    <div>
-      <Emblem id={id} />
-      <b>Level {n(a.level)}</b>
-      <small title={`${n(a.shipsSunk)} Ships Sunk, Best Streak ${a.bestStreak}`}>
-        {won(a.wins, a.battles)}% Won, {n(a.wins)} of {n(a.battles)}
+  const side = (id: string, name: string, a: Allegiance) => (
+    <div class="rank" style={{ "--c": companyColor(id) }} title={`${companyById(id).name}: ${n(a.shipsSunk)} ships sunk, best streak ${a.bestStreak}`}>
+      <CompanyCrest id={id} level={a.level} distinction={0} progress={a.progress} maxed={a.level >= 1000} />
+      <strong>{name}</strong>
+      <small>
+        {n(a.wins)} of {n(a.battles)} won
       </small>
-      <Bar parts={[a.progress]} color={companyColor(id)} />
     </div>
   );
   return (
     <div class="duel">
-      {side("servants-of-the-flame", h.servants)}
-      {side("guardians-of-fortune", h.guardians)}
+      {side("servants-of-the-flame", "Servants", h.servants)}
+      {side("guardians-of-fortune", "Guardians", h.guardians)}
     </div>
   );
 }
 function HourglassSide() {
   const h = state.value!.profile?.hourglass;
-  return h ? <span class="mut">{won(h.servants.wins + h.guardians.wins, h.servants.battles + h.guardians.battles)}% Won Overall</span> : null;
+  return h ? <span class="mut">{won(h.servants.wins + h.guardians.wins, h.servants.battles + h.guardians.battles)}% won</span> : null;
 }
 
-function Pinned() {
-  const pins = state.value!.pins;
-  if (!pins.length)
-    return (
-      <p class="mut">
-        Nothing Pinned Yet. Open a <a href="#/commendations">Commendation</a> and Pin It to Follow It Here.
-      </p>
-    );
+/** How much of every commendation is finished. */
+function DoneMeter() {
+  const { done, total } = state.value!.totals;
+  if (!total) return null;
+  const p = Math.floor((done / total) * 100);
   return (
-    <div class="pins">
-      {pins.map((i) => {
-        const v = progressOf(i);
-        return (
-          <a class="pin" href={`#/commendations/${encodeURIComponent(i.id)}`}>
-            <Emblem id={i.company} />
-            <b>{i.name}</b>
-            <span class="n num">
-              {v.text}
-              {v.countable && i.kind === "commendation" && <small>{v.percent}%</small>}
-            </span>
-            <About item={i} />
-            <ItemBar item={i} />
-          </a>
-        );
-      })}
-    </div>
+    <a class="meter" href="#/commendations" title={`${n(total - done)} commendations left`}>
+      <span>
+        <b class="num">{n(done)}</b> of {n(total)} done
+      </span>
+      <i style={{ "--p": `${p}%` }} />
+      <b class="num">{p}%</b>
+    </a>
   );
 }
 
-/** Twelve hours on a ruler, starting an hour ago. Gold Rush is the one gold hour. */
+/** Twelve hours on a ruler, starting an hour ago, with the Gold Rush hours in gold. */
 function Strip() {
   const hours = 12;
   const from = Math.floor(now.value / HOUR) * HOUR - HOUR;
   const to = from + hours * HOUR;
   const at = (t: number) => ((Math.min(to, Math.max(from, t)) - from) / (to - from)) * 100;
   const events = state.value!.events;
-  const shown = events.filter((e) => Date.parse(e.end) > now.value && Date.parse(e.start) < to);
   const box = (s: number, e: number) => ({ left: `${at(s)}%`, width: `${at(e) - at(s)}%` });
   return (
     <div class="strip">
@@ -121,20 +102,6 @@ function Strip() {
             <u style={box(w.start, w.end)} title="Gold Rush" />
           ))}
       </div>
-      <div class="lanes">
-        {shown.map((e) => {
-          const s = Date.parse(e.start);
-          const left = at(Math.max(s, now.value));
-          return (
-            <div class="lane" title={e.title}>
-              <div class={`ev ${s > now.value ? "soon" : ""}`} style={box(s, Date.parse(e.end))} />
-              <span class="lb" style={100 - left < 25 ? { right: `${100 - left}%` } : { left: `${left}%` }}>
-                {e.title}
-              </span>
-            </div>
-          );
-        })}
-      </div>
       <div class="now" style={{ left: `${at(now.value)}%` }} />
     </div>
   );
@@ -149,19 +116,25 @@ function RushSide() {
   const g = goldRushStatus(now.value, state.value!.events);
   if (!g.next) return null;
   return (
-    <span class="rush mut" title={g.suspendedBy ? `Gold Rush Is Off During ${g.suspendedBy}` : undefined}>
+    <span class="rush mut" title={g.suspendedBy ? `Gold Rush is off during ${g.suspendedBy}` : undefined}>
       <i />
-      <span class="lbl">Gold Rush {g.active ? "Ends in" : "in"}</span> {countdown(g.ms)}
+      <span class="lbl">Gold Rush {g.active ? "ends in" : "in"}</span> <b>{countdown(g.ms)}</b>
     </span>
   );
 }
 
-const Notes = () => <AutoText label="Notes" placeholder="Anything Worth Remembering" value={state.value!.notes} save={(text) => act(api("PUT", "/notes", { text }))} />;
+const Notes = () => <AutoText label="Notes" placeholder="Anything worth remembering" value={state.value!.notes} save={(text) => act(api("PUT", "/notes", { text }))} />;
+
+const LedgerSide = () => (
+  <span class="mut">
+    Ledgers close <b class="chip">{ledgerReset(new Date(now.value)).when}</b>
+  </span>
+);
 
 const VIEWS: Record<BlockId, { Body: ComponentType; Side?: ComponentType }> = {
-  companies: { Body: Companies, Side: () => <span class="mut">{ledgerReset(new Date(now.value)).text}</span> },
+  companies: { Body: Companies, Side: LedgerSide },
   hourglass: { Body: Hourglass, Side: HourglassSide },
-  pinned: { Body: Pinned, Side: () => <span class="mut">{`${n(state.value!.totals.done)} of ${n(state.value!.totals.total)} Done`}</span> },
+  pinned: { Body: Pinned, Side: DoneMeter },
   events: { Body: Events, Side: RushSide },
   goals: { Body: Goals, Side: () => <span class="mut">{goalCount()}</span> },
   notes: { Body: Notes },
@@ -234,15 +207,15 @@ function DesktopGrid() {
     <>
       {edit && (
         <div class="editbar">
-          <p>Drag a Block to Move It, or Pull Its Corner to Resize It. With a Keyboard, Select a Handle and Use the Arrow Keys.</p>
+          <p>Drag a block to move it, or pull its corner to resize it. With a keyboard, select a handle and use the arrow keys.</p>
           {hidden.map((b) => (
             <button class="btn" onClick={() => save(setHidden(blocks, b.id, false))}>
               <Icon name="plus" />
               {blockInfo(b.id).title}
             </button>
           ))}
-          <button class="btn" onClick={async () => (await ask({ title: "Reset the Desktop Layout?", text: "Every Block Goes Back to Its Original Place and Size. Your Phone Layout Stays as It Is.", yes: "Reset Layout" })) && save(DEFAULT_LAYOUT.desktop)}>
-            Reset Layout
+          <button class="btn" onClick={async () => (await ask({ title: "Reset the Desktop Layout?", text: "Every block goes back to its original place and size. Your phone layout stays as it is.", yes: "Reset layout" })) && save(DEFAULT_LAYOUT.desktop)}>
+            Reset layout
           </button>
           <button class="btn p" onClick={() => (editing.value = false)}>
             Done
@@ -257,11 +230,11 @@ function DesktopGrid() {
             </div>
             {edit && (
               <>
-                <button class="move" aria-label={`Move ${blockInfo(b.id).title}`} title="Drag to Move" onPointerDown={(e) => drag(e, b, false)} onKeyDown={(e) => keys(e, b, false)} />
+                <button class="move" aria-label={`Move ${blockInfo(b.id).title}`} title="Drag to move" onPointerDown={(e) => drag(e, b, false)} onKeyDown={(e) => keys(e, b, false)} />
                 <button class="hidebtn" aria-label={`Hide ${blockInfo(b.id).title}`} title="Hide" onClick={() => save(setHidden(blocks, b.id, true))}>
                   <Icon name="hide" />
                 </button>
-                <button class="size" aria-label={`Resize ${blockInfo(b.id).title}`} title="Drag to Resize" onPointerDown={(e) => drag(e, b, true)} onKeyDown={(e) => keys(e, b, true)} />
+                <button class="size" aria-label={`Resize ${blockInfo(b.id).title}`} title="Drag to resize" onPointerDown={(e) => drag(e, b, true)} onKeyDown={(e) => keys(e, b, true)} />
               </>
             )}
           </div>
@@ -269,9 +242,9 @@ function DesktopGrid() {
       </div>
       {!shown.length && !edit && (
         <p class="mut">
-          Every Block Is Hidden.{" "}
+          Every block is hidden.{" "}
           <button class="link" onClick={() => (editing.value = true)}>
-            Edit Layout
+            Edit layout
           </button>
         </p>
       )}
@@ -291,7 +264,7 @@ function PhoneStack() {
         {blocks.map((b) => !b.hidden && <BlockView key={b.id} id={b.id} />)}
         <button class="btn" onClick={() => ((editing.value = true), scrollTo(0, 0))}>
           <Icon name="layout" />
-          Edit Layout
+          Edit layout
         </button>
       </div>
     );
@@ -313,12 +286,12 @@ function PhoneStack() {
     addEventListener("pointercancel", () => end(false), { signal: stop.signal });
   };
   const sync = async () => {
-    const ok = await ask({ title: "Sync With Desktop?", text: "This Phone Layout Is Replaced by the Order and Hidden Blocks of Your Desktop Layout. The Desktop Stays as It Is.", yes: "Sync" });
+    const ok = await ask({ title: "Sync With Desktop?", text: "This phone layout is replaced by the order and hidden blocks of your desktop layout. The desktop stays as it is.", yes: "Sync" });
     if (ok) await savePhone(phoneFromDesktop(settings.value!.layout.desktop));
   };
   return (
     <div class="order">
-      <p class="mut">Drag Blocks Into the Order You Want on This Phone, or Use the Arrows. Your Desktop Layout Stays as It Is.</p>
+      <p class="mut">Drag blocks into the order you want on this phone, or use the arrows. Your desktop layout stays as it is.</p>
       <ul>
         {blocks.map((b, k) => (
           <li key={b.id} class={`${active.value === b.id ? "drag" : ""} ${b.hidden ? "off" : ""}`}>
@@ -326,10 +299,10 @@ function PhoneStack() {
               <Icon name="grip" />
             </button>
             <b>{blockInfo(b.id).title}</b>
-            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} Up`} disabled={k === 0} onClick={() => savePhone(movePhone(blocks, b.id, k - 1))}>
+            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} up`} disabled={k === 0} onClick={() => savePhone(movePhone(blocks, b.id, k - 1))}>
               <Icon name="up" />
             </button>
-            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} Down`} disabled={k === BLOCKS.length - 1} onClick={() => savePhone(movePhone(blocks, b.id, k + 1))}>
+            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} down`} disabled={k === BLOCKS.length - 1} onClick={() => savePhone(movePhone(blocks, b.id, k + 1))}>
               <Icon name="down" />
             </button>
             <button class="btn" onClick={() => savePhone(blocks.map((v) => (v.id === b.id ? { ...v, hidden: !v.hidden } : v)))}>
@@ -344,7 +317,7 @@ function PhoneStack() {
         </button>
         <button class="btn" onClick={sync}>
           <Icon name="sync" />
-          Sync With Desktop
+          Sync with desktop
         </button>
       </div>
     </div>

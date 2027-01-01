@@ -1,9 +1,9 @@
 import { useSignal } from "@preact/signals";
 import { DEFAULT_LAYOUT } from "../../shared/layout.ts";
 import { THEMES } from "../../shared/themes.ts";
-import { ago } from "../../shared/time.ts";
+import { ago, countdown } from "../../shared/time.ts";
 import type { SourceStatus } from "../../shared/types.ts";
-import { act, api, ask, editing, go, now, saveSettings, settings, state } from "../store.ts";
+import { act, api, ask, copyText, editing, go, now, saveSettings, say, settings, state } from "../store.ts";
 import { n, Out, Panel, Switch } from "../ui/bits.tsx";
 import { ZonePicker } from "./handbook.tsx";
 import { SyncPanel } from "./sync.tsx";
@@ -26,7 +26,7 @@ export function Themes() {
   );
 }
 
-const SOURCES = { catalog: { name: "Commendation Details", about: "Grades and Rewards From sotdb.gg, Updated Weekly" }, calendar: { name: "Event Calendar", about: "From Rare Thief, Updated Every 6 Hours" } };
+const SOURCES = { catalog: { name: "Commendation details", about: "Grades and rewards from sotdb.gg, updated weekly" }, calendar: { name: "Event calendar", about: "From Rare Thief, updated every 6 hours" } };
 function Source({ s }: { s: SourceStatus }) {
   return (
     <div class="src">
@@ -34,15 +34,59 @@ function Source({ s }: { s: SourceStatus }) {
         <b>{SOURCES[s.name].name}</b>
         <small>{SOURCES[s.name].about}</small>
         <small>
-          {s.lastSuccess ? `${n(s.count)} Saved, Updated ${ago(s.lastSuccess, now.value)}` : "Not Downloaded Yet"}
+          {s.lastSuccess ? `${n(s.count)} saved, updated ${ago(s.lastSuccess, now.value)}` : "Not downloaded yet"}
           {s.warnings.length > 0 && `, ${s.warnings.length} Skipped`}
         </small>
         {s.lastError && <small class="error">{s.lastError}</small>}
       </div>
-      <button class="btn" disabled={s.running} onClick={() => act(api("POST", `/refresh/${s.name}`), "Update Started")}>
-        {s.running ? "Updating" : "Update Now"}
+      <button class="btn" disabled={s.running} onClick={() => act(api("POST", `/refresh/${s.name}`), "Update started")}>
+        {s.running ? "Updating" : "Update now"}
       </button>
     </div>
+  );
+}
+
+/** A code for signing in on a phone or another computer, so nobody has to type the long password there. */
+function AddDevice() {
+  const got = useSignal<{ code: string; until: string } | null>(null);
+  const left = got.value ? Date.parse(got.value.until) - now.value : 0;
+  const make = async () => {
+    try {
+      got.value = await api<{ code: string; until: string }>("POST", "/pair");
+    } catch (e) {
+      say((e as Error).message, true);
+    }
+  };
+  const link = `${location.origin}/#/join/${got.value?.code}`;
+  return (
+    <Panel title="Add a Device">
+      {left > 0 ? (
+        <div class="form">
+          <p>
+            Open <code>{location.host}</code> on the other device and enter this code.
+          </p>
+          <p class="code6 num">
+            {got.value!.code.slice(0, 3)} {got.value!.code.slice(3)}
+          </p>
+          <div class="btns">
+            <button class="btn" onClick={async () => ((await copyText(link)) ? say("Copied. Open it on the other device") : say("Your browser blocked copying. Type the code instead.", true))}>
+              Copy a sign-in link
+            </button>
+            <span class="mut">Works once, for {countdown(left, true)}</span>
+          </div>
+        </div>
+      ) : (
+        <div class="opt">
+          <span>
+            <b>Sign in with a code</b>
+            <small>Six digits instead of the password, for a phone or another computer</small>
+          </span>
+          <button class="btn" onClick={make}>
+            Get a code
+          </button>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -50,7 +94,7 @@ function Unmatched() {
   const names = useSignal<string[] | null>(null);
   return (
     <details onToggle={() => !names.value && api<string[]>("GET", "/unmatched").then((v) => (names.value = v)).catch(() => {})}>
-      <summary>Commendations Without sotdb.gg Details</summary>
+      <summary>Commendations without sotdb.gg details</summary>
       <p class="mut">{names.value ? (names.value.length ? names.value.join(", ") : "None") : "Loading"}</p>
     </details>
   );
@@ -59,7 +103,7 @@ function Unmatched() {
 export function Settings() {
   const s = settings.value!;
   const resetLayout = async () => {
-    if (await ask({ title: "Reset Both Layouts?", text: "The Desktop and Phone Dashboard Go Back to How They Started.", yes: "Reset Layouts" })) await saveSettings({ layout: DEFAULT_LAYOUT });
+    if (await ask({ title: "Reset Both Layouts?", text: "The desktop and phone Dashboard go back to how they started.", yes: "Reset layouts" })) await saveSettings({ layout: DEFAULT_LAYOUT });
   };
   return (
     <>
@@ -68,15 +112,15 @@ export function Settings() {
         <div>
           <Panel title="Appearance">
             <Themes />
-            <Switch label="Show Quick Access Buttons" about="Cooking, Stopwatch, Session, Goals, Calendar and Quick Info on Every Page" on={s.quickAccess} onChange={(quickAccess) => saveSettings({ quickAccess })} />
+            <Switch label="Show quick access buttons" about="Cooking, stopwatch, session, goals, calendar and Quick Info on every page" on={s.quickAccess} onChange={(quickAccess) => saveSettings({ quickAccess })} />
             <div class="opt">
               <span>
-                <b>Dashboard Layout</b>
-                <small>Desktop and Phone Are Saved Separately</small>
+                <b>Dashboard layout</b>
+                <small>Desktop and phone are saved separately</small>
               </span>
               <span class="btns">
                 <button class="btn" onClick={() => (go("dashboard"), (editing.value = true))}>
-                  Edit Layout
+                  Edit layout
                 </button>
                 <button class="btn" onClick={resetLayout}>
                   Reset
@@ -85,11 +129,11 @@ export function Settings() {
             </div>
           </Panel>
           <Panel title="Alerts and Time">
-            <Switch label="Mute Cooking Alerts" on={s.mute} onChange={(mute) => saveSettings({ mute })} />
+            <Switch label="Mute cooking alerts" on={s.mute} onChange={(mute) => saveSettings({ mute })} />
             <div class="opt">
               <span>
-                <b>Gold Rush Time Zone</b>
-                <small>Used Wherever Gold Rush Hours Are Listed</small>
+                <b>Gold Rush time zone</b>
+                <small>Used wherever Gold Rush hours are listed</small>
               </span>
               <ZonePicker />
             </div>
@@ -102,7 +146,7 @@ export function Settings() {
             <div class="opt">
               <span>
                 <b>Backup</b>
-                <small>A Copy Is Saved Daily in the Data Folder. Pictures and Videos Are Not in It.</small>
+                <small>A copy is saved daily in the data folder. Pictures and videos are not in it.</small>
               </span>
               <a class="btn" href="/api/backup" download>
                 Download
@@ -111,12 +155,13 @@ export function Settings() {
           </Panel>
         </div>
         <div>
-          <Panel title="Sync" side={state.value!.profile && <span class="mut">Last Synced {ago(state.value!.profile.syncedAt, now.value)}</span>}>
+          {state.value!.locked && <AddDevice />}
+          <Panel title="Sync" side={state.value!.profile && <span class="mut">Last synced {ago(state.value!.profile.syncedAt, now.value)}</span>}>
             <SyncPanel />
           </Panel>
           <Panel title="About">
             <p class="mut">
-              Version {__VERSION__}. A Fan-Made Companion, Not Made or Endorsed by Rare or Microsoft. Sea of Thieves, Its Emblems and Its Currency Icons Belong to Rare. Details Come from{" "}
+              Version {__VERSION__}. A fan-made companion, not made or endorsed by Rare or Microsoft. Sea of Thieves, its emblems and its currency icons belong to Rare. Details come from{" "}
               <Out class="link" href="https://sotdb.gg">
                 sotdb.gg
               </Out>
@@ -142,7 +187,7 @@ export function Setup() {
   return (
     <div class="setup">
       <h1>Set Up Your Companion</h1>
-      <p class="mut">Pick a Look and Bring in Your Pirate. Both Can Be Changed Later in Settings.</p>
+      <p class="mut">Pick a look and bring in your pirate. Both can be changed later in Settings.</p>
       <Panel title="Theme">
         <Themes />
       </Panel>
@@ -159,7 +204,7 @@ export function Setup() {
       </Panel>
       <div class="btns">
         <button class="btn p" onClick={() => saveSettings({ setupDone: true })}>
-          {synced ? "Open the Dashboard" : "Continue Without Syncing"}
+          {synced ? "Open the Dashboard" : "Continue without syncing"}
         </button>
       </div>
     </div>

@@ -20,12 +20,12 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 export function progressOf(i: P): ProgressView {
   if (i.completed) return { percent: 100, countable: false, text: "Completed" };
-  if (!i.known) return { percent: 0, countable: false, text: "Not Synced" };
+  if (!i.known) return { percent: 0, countable: false, text: "Not synced" };
   if (i.kind === "achievement") {
-    return i.value > 0 ? { percent: floorPercent(i.value, 100), countable: true, text: `${Math.floor(i.value)}%` } : { percent: 0, countable: false, text: "Not Started" };
+    return i.value > 0 ? { percent: floorPercent(i.value, 100), countable: true, text: `${Math.floor(i.value)}%` } : { percent: 0, countable: false, text: "Not started" };
   }
   if (i.target > 1) return { percent: floorPercent(i.value, i.target), countable: true, text: `${n(i.value)} / ${n(i.target)}` };
-  return { percent: 0, countable: false, text: "Not Completed" };
+  return { percent: 0, countable: false, text: "Not completed" };
 }
 
 /**

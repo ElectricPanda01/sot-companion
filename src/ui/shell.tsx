@@ -27,10 +27,10 @@ const Link = ({ page, label = PAGES[page] }: { page: string; label?: string }) =
 function Rail() {
   const open = railOpen.value;
   return (
-    <nav class="rail" aria-label="Main Menu">
-      <button class="tog" aria-expanded={open} aria-label={open ? "Collapse Menu" : "Expand Menu"} title={open ? "Collapse Menu" : "Expand Menu"} onClick={() => (railOpen.value = !open)}>
+    <nav class="rail" aria-label="Main menu">
+      <button class="tog" aria-expanded={open} aria-label={open ? "Collapse menu" : "Expand menu"} title={open ? "Collapse menu" : "Expand menu"} onClick={() => (railOpen.value = !open)}>
         <Icon name="side" />
-        <span>Collapse Menu</span>
+        <span>Collapse menu</span>
       </button>
       {GROUPS.map((g) => (
         <div>
@@ -56,25 +56,27 @@ function SessionStatus() {
     return (
       <div class="sesh">
         <button class="btn" onClick={startSession}>
-          Start Session
+          <Icon name="play" />
+          <span>Start session</span>
         </button>
       </div>
     );
   return (
     <div class="sesh">
-      <button class="plain" title="Session Details" onClick={() => (fly.value = fly.value === "sessions" ? null : "sessions")}>
+      <button class="plain" title="Session details" onClick={() => (fly.value = fly.value === "sessions" ? null : "sessions")}>
         <b class="num">
           <i class="dot" />
           {stopwatchText((now.value - Date.parse(s.startedAt)) / 1000)}
         </b>
         <small>Session</small>
       </button>
-      <div class="hid">
+      <div class="earned">
         <b class="num">{signed(s.gold)}</b>
-        <small>{s.gold < 0 ? "Gold Spent" : "Gold Earned"}</small>
+        <small>Gold earned</small>
       </div>
-      <button class="btn hid" onClick={() => endSession(s)}>
-        End Session
+      <button class="btn stop" title="End session" aria-label="End session" onClick={() => endSession(s)}>
+        <Icon name="stop" />
+        <span>End session</span>
       </button>
     </div>
   );
@@ -119,7 +121,7 @@ function QuickAccess() {
               </span>
             </button>
           ))}
-          <button class="one" aria-label={menu.value ? "Close Quick Access" : "Quick Access"} aria-expanded={menu.value} onClick={() => (open ? close() : (menu.value = !menu.value))}>
+          <button class="one" aria-label={menu.value ? "Close quick access" : "Quick access"} aria-expanded={menu.value} onClick={() => (open ? close() : (menu.value = !menu.value))}>
             <span>
               <Icon name={menu.value || open ? "x" : "grid"} />
               {!menu.value && !open && badge > 0 && <i>{badge}</i>}
@@ -142,39 +144,47 @@ function QuickAccess() {
   );
 }
 
+/** 91818152 as "91.8M", for narrow windows. */
+const brief = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.floor(v / 1e3)}K` : n(v));
+
 function Header() {
   const p = state.value?.profile;
   const helper = state.value?.helper;
   const busy = helper?.connected && helper.state === "syncing";
   const onSync = () => (helper?.connected ? requestSync() : (syncDialog.value = true));
-  const label = offline.value ? "Offline" : busy ? "Syncing" : p ? `Synced ${ago(p.syncedAt, now.value)}` : "Not Synced Yet";
+  const label = offline.value ? "Offline" : busy ? "Syncing" : p ? `Synced ${ago(p.syncedAt, now.value)}` : "Not synced yet";
   return (
     <header class="top">
+      <div class="bar1">
       <div class="who">
-        <b>{p?.name ?? "No Pirate Yet"}</b>
+        <b>{p?.name ?? "No pirate yet"}</b>
         {p?.title && <span class="mut">{p.title}</span>}
       </div>
       {p && (
         <div class="purse num">
           {([["gold.svg", "Gold", p.gold], ["doubloons.png", "Doubloons", p.doubloons], ["ancient-coins.png", "Ancient Coins", p.ancientCoins]] as const).map(([src, alt, v]) => (
-            <span title={alt}>
+            <span class="coin" title={`${n(v)} ${alt}`}>
               <img alt={alt} src={`/currency/${src}`} />
-              {n(v)}
+              <span class="all">{n(v)}</span>
+              <span class="brief" aria-hidden="true">
+                {brief(v)}
+              </span>
             </span>
           ))}
         </div>
       )}
-      <button class={`sync ${offline.value ? "bad" : ""} ${busy ? "busy" : ""}`} title={`${label}. Sync Now`} onClick={onSync}>
+      <button class={`sync ${offline.value ? "bad" : ""} ${busy ? "busy" : ""}`} title={`${label}. Sync now`} onClick={onSync}>
         <Icon name="sync" />
         <span>{label}</span>
       </button>
       {route.value.page === "dashboard" && !phone.value && (
-        <button class={`ib ${editing.value ? "on" : ""}`} title="Edit Layout" aria-label="Edit Layout" aria-pressed={editing.value} onClick={() => (editing.value = !editing.value)}>
+        <button class={`ib ${editing.value ? "on" : ""}`} title="Edit layout" aria-label="Edit layout" aria-pressed={editing.value} onClick={() => (editing.value = !editing.value)}>
           <Icon name="layout" />
         </button>
       )}
       <QuickAccess />
       <SessionStatus />
+      </div>
       {syncDialog.value && (
         <Dialog title="Sync Your Pirate" wide onClose={() => (syncDialog.value = false)}>
           <SyncPanel onDone={() => (syncDialog.value = false)} />
@@ -191,7 +201,7 @@ function Tabs() {
   const main = ["dashboard", "commendations", "sessions", "timers"];
   return (
     <>
-      <nav class="tabs" aria-label="Main Menu">
+      <nav class="tabs" aria-label="Main menu">
         {main.map((p) => (
           <Link page={p} label={p === "commendations" ? "Tracker" : PAGES[p]} />
         ))}
@@ -203,7 +213,7 @@ function Tabs() {
       {more.value && (
         <>
           <div class="scrim" onClick={() => (more.value = false)} />
-          <nav class="more" aria-label="More Pages">
+          <nav class="more" aria-label="More pages">
             {["pirate", "calendar", "handbook", "settings"].map((p) => (
               <Link page={p} />
             ))}

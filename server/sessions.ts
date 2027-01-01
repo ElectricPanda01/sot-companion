@@ -1,26 +1,46 @@
 import fs from "node:fs";
 import path from "node:path";
 import { COMPANIES } from "../shared/companies.ts";
-import type { LevelGain, Media, Session, Unlock } from "../shared/types.ts";
+import type { LevelGain, Media, Money, Session, Unlock } from "../shared/types.ts";
 import { publish } from "./bus.ts";
 import { MEDIA_DIR } from "./config.ts";
 import { all, get, readKv, run } from "./db.ts";
 
 /** What the profile looked like at one moment, kept so a session can be measured against it. */
-export interface Snapshot { gold: number; doubloons: number; ancientCoins: number; levels: Record<string, number>; done: string[] }
-export interface SessionResult { gold: number; doubloons: number; ancientCoins: number; levels: LevelGain[]; unlocks: Unlock[] }
+export interface Snapshot extends Money { lifetimeGold?: number | null; levels: Record<string, number>; done: string[] }
+/** The balance at the last sync, and everything it has risen by since the session started. */
+export interface Track { last: Money; up: Money }
+export interface SessionResult extends Money { spent: Money; levels: LevelGain[]; unlocks: Unlock[] }
 
 export class SessionError extends Error {}
 
-const EMPTY: SessionResult = { gold: 0, doubloons: 0, ancientCoins: 0, levels: [], unlocks: [] };
+const NONE: Money = { gold: 0, doubloons: 0, ancientCoins: 0 };
+const EMPTY: SessionResult = { ...NONE, spent: NONE, levels: [], unlocks: [] };
 
-/** Compares two snapshots. Money is a plain difference: negative when more was spent than earned. */
-export function compare(from: Snapshot, to: Snapshot, lookup: (id: string) => Unlock | null, removed: string[] = []): SessionResult {
+const each = (f: (k: keyof Money) => number): Money => ({ gold: f("gold"), doubloons: f("doubloons"), ancientCoins: f("ancientCoins") });
+const startTrack = (s: Money): Track => ({ last: each((k) => s[k]), up: NONE });
+/** Adds one sync to a track. A balance that fell means something was bought, so nothing is taken off. */
+export const follow = (t: Track, now: Money): Track => ({ last: each((k) => now[k]), up: each((k) => t.up[k] + Math.max(0, now[k] - t.last[k])) });
+
+/**
+ * What a session earned, kept apart from what was spent.
+ * A purchase and a sale between the same two syncs would hide each other in the balance. For gold the game's own
+ * lifetime counter shows through that; doubloons and ancient coins have no such counter.
+ */
+export function earnings(from: Snapshot, to: Snapshot, track: Track | null): { earned: Money; spent: Money } {
+  const { up } = follow(track ?? startTrack(from), to);
+  const counted = from.lifetimeGold != null && to.lifetimeGold != null ? to.lifetimeGold - from.lifetimeGold : 0;
+  const earned = { ...up, gold: Math.max(up.gold, counted) };
+  return { earned, spent: each((k) => earned[k] - (to[k] - from[k])) };
+}
+
+/** Compares two snapshots. */
+export function compare(from: Snapshot, to: Snapshot, track: Track | null, lookup: (id: string) => Unlock | null, removed: string[] = []): SessionResult {
   const before = new Set([...from.done, ...removed]);
+  const { earned, spent } = earnings(from, to, track);
   return {
-    gold: to.gold - from.gold,
-    doubloons: to.doubloons - from.doubloons,
-    ancientCoins: to.ancientCoins - from.ancientCoins,
+    ...earned,
+    spent,
     levels: COMPANIES.flatMap((c) => {
       const a = from.levels[c.id];
       const b = to.levels[c.id];
@@ -31,12 +51,13 @@ export function compare(from: Snapshot, to: Snapshot, lookup: (id: string) => Un
 }
 
 function snapshot(): Snapshot | null {
-  const p = readKv<{ gold: number; doubloons: number; ancientCoins: number } | null>("profile", null);
+  const p = readKv<(Money & { lifetimeGold?: number | null }) | null>("profile", null);
   if (!p) return null;
   return {
     gold: p.gold,
     doubloons: p.doubloons,
     ancientCoins: p.ancientCoins,
+    lifetimeGold: p.lifetimeGold,
     levels: Object.fromEntries(all<{ id: string; level: number }>("SELECT id, level FROM companies").map((c) => [c.id, c.level])),
     done: all<{ id: string }>("SELECT id FROM items WHERE completed = 1").map((r) => r.id),
   };
@@ -47,12 +68,13 @@ const lookupUnlock = (id: string) => get<Unlock>("SELECT id, kind, name FROM ite
 interface Row {
   id: number; started_at: string; ended_at: string | null; notes: string; excluded: number; original_start: string | null; original_end: string | null;
   baseline: string | null; removed: string; gold: number; doubloons: number; ancient_coins: number; levels: string; unlocks: string;
+  spent: string; track: string | null;
 }
 
 function resultOf(r: Row): SessionResult {
-  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks) };
+  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, spent: JSON.parse(r.spent), levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks) };
   const now = snapshot();
-  return r.baseline && now ? compare(JSON.parse(r.baseline), now, lookupUnlock, JSON.parse(r.removed)) : EMPTY;
+  return r.baseline && now ? compare(JSON.parse(r.baseline), now, r.track ? JSON.parse(r.track) : null, lookupUnlock, JSON.parse(r.removed)) : EMPTY;
 }
 
 function toSession(r: Row, media: Media[]): Session {
@@ -91,10 +113,22 @@ export function startSession() {
   changed();
 }
 
-/** A session started before the first ever sync measures from that first sync. */
+/** Adds a sync to the running session. One started before the first ever sync measures from that first sync. */
 export function onProfileImported() {
-  const open = get<Row>("SELECT * FROM sessions WHERE ended_at IS NULL AND baseline IS NULL");
-  if (open) run("UPDATE sessions SET baseline = ? WHERE id = ?", JSON.stringify(snapshot()), open.id);
+  const open = get<Row>("SELECT * FROM sessions WHERE ended_at IS NULL");
+  const now = snapshot();
+  if (!open || !now) return;
+  if (!open.baseline) run("UPDATE sessions SET baseline = ?, track = ? WHERE id = ?", JSON.stringify(now), JSON.stringify(startTrack(now)), open.id);
+  else run("UPDATE sessions SET track = ? WHERE id = ?", JSON.stringify(follow(open.track ? JSON.parse(open.track) : startTrack(JSON.parse(open.baseline)), now)), open.id);
+}
+
+/** A session already running when the app learned to read the lifetime counter gets it too, if nothing was synced since it began. */
+export function addLifetimeGold() {
+  const open = get<Row>("SELECT * FROM sessions WHERE ended_at IS NULL AND baseline IS NOT NULL");
+  const now = snapshot();
+  if (!open || !now) return;
+  const from: Snapshot = JSON.parse(open.baseline!);
+  if (from.lifetimeGold == null && from.gold === now.gold) run("UPDATE sessions SET baseline = ? WHERE id = ?", JSON.stringify({ ...from, lifetimeGold: now.lifetimeGold }), open.id);
 }
 
 export function endSession(id: number) {
@@ -102,8 +136,8 @@ export function endSession(id: number) {
   if (r.ended_at) throw new SessionError("That session has already ended.");
   const res = resultOf(r);
   run(
-    "UPDATE sessions SET ended_at = ?, gold = ?, doubloons = ?, ancient_coins = ?, levels = ?, unlocks = ?, baseline = NULL WHERE id = ?",
-    new Date().toISOString(), res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.levels), JSON.stringify(res.unlocks), id,
+    "UPDATE sessions SET ended_at = ?, gold = ?, doubloons = ?, ancient_coins = ?, spent = ?, levels = ?, unlocks = ?, baseline = NULL, track = NULL WHERE id = ?",
+    new Date().toISOString(), res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.spent), JSON.stringify(res.levels), JSON.stringify(res.unlocks), id,
   );
   changed();
 }

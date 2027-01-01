@@ -7,8 +7,7 @@ import { type Block, BLOCKS, changeBlock, cleanLayout, COLUMNS, DEFAULT_LAYOUT, 
 import { monthWeeks } from "../shared/month.ts";
 import { floorPercent, gradeSegments, progressOf } from "../shared/progress.ts";
 import { shareText } from "../shared/share.ts";
-import { countdown, duration, goldRushStatus, ledgerReset, stopwatchText } from "../shared/time.ts";
-import { titleCase } from "../shared/title.ts";
+import { clockTime, countdown, duration, goldRushStatus, ledgerReset, stopwatchText } from "../shared/time.ts";
 import type { Item, Session } from "../shared/types.ts";
 
 const D = DEFAULT_LAYOUT.desktop;
@@ -106,7 +105,7 @@ test("only finished items read 100%", () => {
   assert.equal(floorPercent(1000, 1000), 99);
   assert.equal(floorPercent(5, 0), 0);
   assert.equal(progressOf(item({ completed: true })).percent, 100);
-  assert.equal(progressOf(item({ target: 0, threshold: 0 })).text, "Not Completed");
+  assert.equal(progressOf(item({ target: 0, threshold: 0 })).text, "Not completed");
 });
 
 test("grade bars fill earlier grades and part of the current one", () => {
@@ -147,8 +146,8 @@ test("times read clearly", () => {
   assert.equal(countdown(26 * 3_600_000), "1 d 2 h");
   assert.equal(stopwatchText(3725), "1:02:05");
   assert.equal(duration(125), "2 h 05 m");
-  assert.equal(ledgerReset(new Date(2026, 1, 28)).text, "Ledgers Close Today");
-  assert.equal(ledgerReset(new Date(2026, 1, 27)).text, "Ledgers Close Tomorrow");
+  assert.equal(ledgerReset(new Date(2026, 1, 28)).when, "today");
+  assert.equal(ledgerReset(new Date(2026, 1, 27)).when, "tomorrow");
 });
 
 test("the month shows each event once per week without collisions", () => {
@@ -172,17 +171,19 @@ test("distinctions are 100 levels each and stop at five", () => {
   assert.ok(at(501).maxed && !at(500).maxed);
 });
 
-test("shared sessions show spending as a loss and leave out what isn't ticked", () => {
-  const s: Session = { id: 1, startedAt: "2026-03-10T17:30:00Z", endedAt: "2026-03-10T19:30:00Z", minutes: 120, notes: "Secret", excluded: false, edited: false, gold: -500, doubloons: 0, ancientCoins: 0, levels: [{ company: "gold-hoarders", gained: 2, level: 12 }], unlocks: [], media: [] };
+test("shared sessions say what was spent and leave out what isn't ticked", () => {
+  const s: Session = { id: 1, startedAt: "2026-03-10T17:30:00Z", endedAt: "2026-03-10T19:30:00Z", minutes: 120, notes: "Secret", excluded: false, edited: false, gold: 500, doubloons: 0, ancientCoins: 0, spent: { gold: 1200, doubloons: 0, ancientCoins: 0 }, levels: [{ company: "gold-hoarders", gained: 2, level: 12 }], unlocks: [], media: [] };
   const text = shareText(s, "plain", { money: true, levels: true, unlocks: true, notes: false });
-  assert.match(text, /-500/);
+  assert.match(text, /\+500/);
+  assert.match(text, /Spent 1,200 gold/);
   assert.match(text, /Gold Hoarders \+2/);
   assert.doesNotMatch(text, /Secret/);
 });
 
-test("title case leaves addresses, codes and small words alone", () => {
-  assert.equal(titleCase("the list from sotdb.gg is ready. open it in the app"), "The List from sotdb.gg Is Ready. Open It in the App");
-  assert.equal(titleCase("set APP_TOKEN on a NAS"), "Set APP_TOKEN on a NAS");
+test("a time zone set on the server is used as it is", () => {
+  const t = "2026-07-01T17:00:00Z";
+  assert.match(clockTime(t, "America/Los_Angeles"), /10:00/);
+  assert.match(clockTime(t, "utc"), /5:00|17:00/);
 });
 
 test("two different weapons, whatever the dice say", () => {

@@ -2,7 +2,8 @@ import preact from "@preact/preset-vite";
 import fs from "node:fs";
 import { defineConfig } from "vite";
 
-const api = `http://127.0.0.1:${process.env.PORT || 5070}`;
+// Keeps the address the browser used, because the server refuses changes that seem to come from another site.
+const api = { target: `http://127.0.0.1:${process.env.PORT || 5070}`, changeOrigin: false };
 
 export default defineConfig({
   plugins: [preact()],

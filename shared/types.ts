@@ -58,8 +58,28 @@ export interface Company {
 
 export interface Allegiance { level: number; progress: number; shipsSunk: number; bestStreak: number; battles: number; wins: number }
 export interface Hourglass { servants: Allegiance; guardians: Allegiance }
-export interface Stat { id: string; label: string; value: number; scope: "mine" | "crew" | "ship" }
-export interface Guild { name: string; level: number; progress: number }
+/** One of the pirate's own milestones, which the game marks "(Me)". */
+export interface Milestone {
+  id: string;
+  label: string;
+  value: number;
+  level: number;
+  /** 0–1 towards the next level, and how much is still missing. */
+  progress: number;
+  left: number;
+}
+export interface MilestoneGroup { title: string; items: Milestone[] }
+export interface Guild {
+  name: string;
+  motto: string;
+  /** All levels together; the emblem shows the levels since the last distinction. */
+  level: number;
+  distinction: number;
+  progress: number;
+  /** What the guild's emblem shows, and its colours, in the game's own words. */
+  icon: string;
+  colours: string;
+}
 
 export interface Profile {
   name: string;
@@ -68,16 +88,20 @@ export interface Profile {
   gold: number;
   doubloons: number;
   ancientCoins: number;
+  /** All gold ever earned, which spending doesn't lower. Null when the export has no such counter. */
+  lifetimeGold: number | null;
   syncedAt: string;
   source: string;
   hourglass: Hourglass | null;
-  stats: Stat[];
+  milestones: MilestoneGroup[];
   guilds: Guild[];
 }
 
 export interface Unlock { id: string | null; kind: ItemKind; name: string }
 export interface LevelGain { company: string; gained: number; level: number }
 export interface Media { id: number; url: string; type: "image" | "video" }
+
+export interface Money { gold: number; doubloons: number; ancientCoins: number }
 
 export interface Session {
   id: number;
@@ -87,10 +111,11 @@ export interface Session {
   notes: string;
   excluded: boolean;
   edited: boolean;
-  /** Net change between the first and last sync, so spending shows as a loss. */
+  /** Earned between the first and last sync. Anything bought is counted in `spent`, never taken off. */
   gold: number;
   doubloons: number;
   ancientCoins: number;
+  spent: Money;
   levels: LevelGain[];
   unlocks: Unlock[];
   media: Media[];
@@ -147,6 +172,10 @@ export interface AppState {
   itemsVersion: number;
   /** Commendations only. */
   totals: { done: number; total: number };
+  /** Time zone set with TZ on the server. It replaces the one picked in Settings. */
+  zone: string | null;
+  /** Whether a password is needed, so other devices can be added with a code. */
+  locked: boolean;
 }
 
 /** What changed, pushed to open browsers so they only refetch when needed. */

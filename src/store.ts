@@ -1,6 +1,5 @@
 /** App state, kept in signals. The server is the source of truth and pushes a topic name when something changes. */
 import { computed, signal } from "@preact/signals";
-import { titleCase } from "../shared/title.ts";
 import type { AppState, EventLog, Item, Session, Settings, Topic } from "../shared/types.ts";
 
 export const state = signal<AppState | null>(null);
@@ -85,24 +84,24 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
       body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
-    throw new Error("The Server Can't Be Reached. Check That It's Running.");
+    throw new Error("The server can't be reached. Check that it's running.");
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (data?.signIn) needsLogin.value = true;
-    throw new Error(data?.error ? titleCase(data.error) : `The Server Answered ${res.status}.`);
+    throw new Error(data?.error ?? `The server answered ${res.status}.`);
   }
   return data as T;
 }
 
-/** Runs an action, shows what went wrong if it fails, and reports whether it worked. */
 /** Asks the sync extension or helper for a sync. The extension, if it's in this browser, checks in right away. */
 export const requestSync = () =>
   act(
     api("POST", "/helper/sync").then(() => postMessage({ type: "sot-check-in" }, location.origin)),
-    "Sync Requested",
+    "Sync requested",
   );
 
+/** Runs an action, shows what went wrong if it fails, and reports whether it worked. */
 export async function act(work: Promise<unknown>, done?: string): Promise<boolean> {
   try {
     await work;
@@ -112,6 +111,15 @@ export async function act(work: Promise<unknown>, done?: string): Promise<boolea
     say((e as Error).message, true);
     return false;
   }
+}
+
+/* Pins */
+export const pinned = (id: string) => !!state.value?.pins.some((p) => p.id === id);
+export const togglePin = (i: Item) => act(api(pinned(i.id) ? "DELETE" : "PUT", `/pins/${encodeURIComponent(i.id)}`), pinned(i.id) ? "Unpinned" : "Pinned to the Dashboard");
+/** Shows the new order at once, then saves it. */
+export async function orderPins(pins: Item[]) {
+  state.value = { ...state.peek()!, pins };
+  if (!(await act(api("PUT", "/pins", { order: pins.map((p) => p.id) })))) quiet(loadState());
 }
 
 /** Fetches, and fetches once more if asked again while busy, so the last answer is never stale. */
@@ -191,6 +199,8 @@ function refreshAll() {
 }
 
 export const settings = computed<Settings | null>(() => state.value?.settings ?? null);
+/** Time zone for Gold Rush hours: TZ on the server if it is set, otherwise the one picked in Settings. */
+export const rushZone = computed(() => state.value?.zone ?? settings.value?.goldRushZone ?? "local");
 /** Shows the change at once, then saves it. A failed save goes back to what the server has. */
 export async function saveSettings(patch: Omit<Partial<Settings>, "layout"> & { layout?: Partial<Settings["layout"]> }) {
   const s = state.peek();

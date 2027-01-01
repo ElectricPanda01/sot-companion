@@ -22,6 +22,18 @@ export const CLIENT_DIR = path.resolve("dist/client");
 
 export const CALENDAR_ID = env.CALENDAR_ID || "";
 export const CALENDAR_KEY = env.CALENDAR_KEY || "";
+
+/** A time zone name such as America/Los_Angeles. Anything the system doesn't know is left out. */
+export const TIME_ZONE = ((zone) => {
+  if (!zone) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return zone;
+  } catch {
+    console.error(`TZ is set to "${zone}", which isn't a time zone name like America/Los_Angeles. It is ignored.`);
+    return null;
+  }
+})((env.TZ || "").trim());
 export const MAX_UPLOAD = 200 * 1024 * 1024;
 
 export function ensureDirs() {

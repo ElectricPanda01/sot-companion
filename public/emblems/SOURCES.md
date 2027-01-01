@@ -16,14 +16,10 @@ Copied from the [Sea of Thieves Wiki](https://seaofthieves.wiki.gg), `/images/`,
 | `servants-of-the-flame.png` | Servants_of_the_Flame_icon.png |
 | `bilge-rats.png` | Bilge_Rats_icon.png |
 | `tall-tales.png` | Tall_Tales_icon.png |
-| `rank/gold-hoarders.png` | Hoarder_Rep_Logo.png |
-| `rank/order-of-souls.png` | Souls_Rep_Logo.png |
-| `rank/merchant-alliance.png` | Merchant_Rep_Logo.png |
-| `rank/reapers-bones.png` | Reaper_Rep_Logo.png |
-| `rank/athenas-fortune.png` | Legend/Athena_Rep_Logo.png |
-| `rank/hunters-call.png` | Hunters_Rep_Logo.png |
 | `../currency/gold.svg` | Gold.svg |
 | `../currency/doubloons.png` | Bilge_Rat_Doubloons.png |
 | `../currency/ancient-coins.png` | AncientCoin.png |
+
+The level emblems, guild emblems and emissary pennants in `src/ui/crests.tsx`, and `everything.svg`, `general.svg` and `creator-crew.svg`, were drawn for this app. They follow the look of the game's own, which stay Rare's designs.
 
 Fonts: Archivo and Skranji, both under the SIL Open Font License.

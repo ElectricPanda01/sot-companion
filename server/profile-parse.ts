@@ -5,7 +5,7 @@
  * stable ProgressId rather than by title, because titles are translated and several look alike.
  */
 import { companyByKey } from "../shared/companies.ts";
-import type { Allegiance, Guild, Hourglass, ItemKind, Stat } from "../shared/types.ts";
+import type { Allegiance, Guild, Hourglass, ItemKind, Milestone, MilestoneGroup } from "../shared/types.ts";
 import { decodeEntities, matchKey, toInt } from "./text.ts";
 
 export interface ParsedItem {
@@ -33,7 +33,8 @@ export interface ParsedProfile {
   ancientCoins: number;
   companies: { id: string; level: number; progress: number; distinction: number; rank: string; motto: string }[];
   hourglass: Hourglass | null;
-  stats: Stat[];
+  lifetimeGold: number | null;
+  milestones: MilestoneGroup[];
   guilds: Guild[];
   items: ParsedItem[];
 }
@@ -56,20 +57,10 @@ export function profileProblem(raw: unknown): string | null {
   return null;
 }
 
-export const STATS: { id: string; label: string; scope: Stat["scope"] }[] = [
-  { id: "bc37df11-682e-44f5-8e3e-a78a3492a03b", label: "Gold Earned", scope: "crew" },
-  { id: "07fb1c24-2ae8-427f-8036-112efd3aa349", label: "Treasures Sold", scope: "crew" },
-  { id: "8566ecc5-7db3-480e-850d-fc413be3709d", label: "Days at Sea", scope: "mine" },
-  { id: "994c31ae-097e-4782-a157-8ebbb8beba3d", label: "Nautical Miles Sailed", scope: "mine" },
-  { id: "27a2fa73-7a69-4f16-96ec-59af04379a98", label: "Islands Visited", scope: "mine" },
-  { id: "34795111-8959-405d-92f0-7351e7795324", label: "Provisions Eaten", scope: "mine" },
-  { id: "66fdf3b3-8a1d-4475-aaec-01b8dffb9ffe", label: "Repairs Made", scope: "mine" },
-  { id: "eaecad59-52d8-42db-a5bc-dc684ffb974f", label: "Enemy Traps Disarmed", scope: "mine" },
-  { id: "687a8259-20f9-4119-8855-e1ba3d0f4f7d", label: "Skeletons Defeated", scope: "mine" },
-  { id: "6c54af3a-c237-4a67-972b-b6f7b9e7592c", label: "Enemies Mimicked", scope: "mine" },
-  { id: "354cd4ff-5f3b-404e-8b9b-770edb899558", label: "Cannons Fired", scope: "mine" },
-  { id: "5ec671e8-4435-4d59-8df8-b80dc235e1b0", label: "Times Sunk", scope: "ship" },
-];
+/** Counts all gold ever earned. Spending never lowers it. */
+const GOLD_EARNED = "bc37df11-682e-44f5-8e3e-a78a3492a03b";
+/** Raise this when parseProfile starts reading something new, so stored exports are read again. */
+export const PARSER_VERSION = 2;
 
 const BATTLES = {
   servants: { fought: "a3325f7c-31a5-482d-a9e1-48a35a9bbc12", won: ["4e2440ba-9472-4dfb-8ced-c884c4a6a036", "fe1fad94-bb56-4c99-9d09-8a3331853318"] },
@@ -85,6 +76,16 @@ function accolades(p: Obj): Map<string, number> {
       if (acc?.ProgressId && value !== undefined) out.set(String(acc.ProgressId).split(":")[0], toInt(value));
     }
   return out;
+}
+
+/** The game marks each total with whose it is: (Me), (Crew) or (Ship). Only the pirate's own are kept. */
+function milestone(a: Obj): Milestone[] {
+  const total: Obj | undefined = a?.Stats?.[0];
+  const label = decodeEntities(a?.LocalisedTitle).trim();
+  if (!label || !/\(Me\)/i.test(String(total?.LocalisedTitle))) return [];
+  const need = Math.max(0, Number(a.Threshold) || 0);
+  const have = Math.max(0, Number(a.CurrentProgress) || 0);
+  return [{ id: String(a.ProgressId ?? label).split(":")[0], label, value: toInt(total?.Value), level: toInt(a.MilestoneLevel), progress: need ? Math.min(1, have / need) : 0, left: Math.max(0, need - have) }];
 }
 
 const fraction = (v: unknown) => Math.min(1, Math.max(0, Number(v) || 0));
@@ -135,7 +136,10 @@ export function parseProfile(raw: unknown): ParsedProfile {
   for (const [key, f] of Object.entries(reputation)) {
     if (!isObj(f)) continue;
     if (f.IsGuild) {
-      guilds.push({ name: String(f.GuildName ?? "Guild"), level: toInt(f.Level), progress: fraction(f.Progress) });
+      guilds.push({
+        name: String(f.GuildName ?? "Guild"), motto: String(f.Motto ?? "").trim(), level: toInt(f.Level), distinction: toInt(f.DistinctionLevel), progress: fraction(f.Progress),
+        icon: String(f.Icon?.Description ?? ""), colours: String(f.ColourSwatch?.Description ?? ""),
+      });
       continue;
     }
     const info = companyByKey(key);
@@ -177,6 +181,9 @@ export function parseProfile(raw: unknown): ParsedProfile {
   }
 
   const found = accolades(p);
+  const milestones: MilestoneGroup[] = (p.captaincy?.Pirate?.Alignments ?? [])
+    .map((a: Obj) => ({ title: String(a?.LocalisedTitle ?? a?.Title ?? "").trim(), items: (a?.Accolades ?? []).flatMap(milestone) }))
+    .filter((g: MilestoneGroup) => g.title && g.items.length);
   const hourglass =
     reputation.Flameheart || reputation.PirateLord
       ? {
@@ -195,7 +202,8 @@ export function parseProfile(raw: unknown): ParsedProfile {
     ancientCoins: toInt(balance.ancientCoins),
     companies,
     hourglass,
-    stats: STATS.filter((s) => found.has(s.id)).map((s) => ({ ...s, value: found.get(s.id)! })),
+    lifetimeGold: found.get(GOLD_EARNED) ?? null,
+    milestones,
     guilds,
     items,
   };

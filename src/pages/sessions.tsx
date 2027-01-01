@@ -20,15 +20,15 @@ function Average({ list }: { list: Session[] }) {
   return (
     <div class="say">
       <div>
-        <div class="big">{n(Math.round(gold / (minutes / 60)))} Gold an Hour</div>
+        <div class="big">{n(Math.round(gold / (minutes / 60)))} gold an hour</div>
         <p class="mut">
-          Average of {fair.length} {fair.length === 1 ? "Session" : "Sessions"}
-          {out > 0 && `. ${out} Left Out`}
+          Average of {fair.length} {fair.length === 1 ? "session" : "sessions"}
+          {out > 0 && `. ${out} left out`}
         </p>
       </div>
       <div class="r">
-        <b>{n(Math.round(gold / fair.length))} Gold</b>
-        <p class="mut">In an Average Session of {duration(minutes / fair.length)}</p>
+        <b>{n(Math.round(gold / fair.length))} gold</b>
+        <p class="mut">In an average session of {duration(minutes / fair.length)}</p>
       </div>
     </div>
   );
@@ -36,25 +36,25 @@ function Average({ list }: { list: Session[] }) {
 
 function Detail({ s, onFix, onShare }: { s: Session; onFix: () => void; onShare: () => void }) {
   const remove = async () => {
-    const files = s.media.length ? ` Its ${s.media.length === 1 ? "Picture or Video Goes" : `${s.media.length} Pictures and Videos Go`} with It.` : "";
-    if (await ask({ title: "Delete This Session?", text: `The Session from ${day(s.startedAt, true)} Can't Be Brought Back.${files}`, yes: "Delete Session", danger: true }))
-      if (await act(api("DELETE", `/sessions/${s.id}`), "Session Deleted")) go("sessions");
+    const files = s.media.length ? ` Its ${s.media.length === 1 ? "picture or video goes" : `${s.media.length} pictures and videos go`} with it.` : "";
+    if (await ask({ title: "Delete This Session?", text: `The session from ${day(s.startedAt, true)} can't be brought back.${files}`, yes: "Delete session", danger: true }))
+      if (await act(api("DELETE", `/sessions/${s.id}`), "Session deleted")) go("sessions");
   };
   return (
     <Dialog title={day(s.startedAt, true)} side onClose={() => go("sessions")}>
       <SessionBody s={s} />
-      {s.endedAt && <Switch label="Count Toward the Average" about={s.minutes >= TOO_LONG ? "Sessions Over 24 Hours Are Always Left Out" : ""} on={!s.excluded} onChange={(on) => act(api("PATCH", `/sessions/${s.id}`, { excluded: !on }))} />}
+      {s.endedAt && <Switch label="Count toward the average" about={s.minutes >= TOO_LONG ? "Sessions over 24 hours are always left out" : ""} on={!s.excluded} onChange={(on) => act(api("PATCH", `/sessions/${s.id}`, { excluded: !on }))} />}
       <div class="btns foot">
         {!s.endedAt && (
           <button class="btn p" onClick={() => endSession(s)}>
-            End Session
+            End session
           </button>
         )}
         <button class="btn" onClick={onShare}>
           Share
         </button>
         <button class="btn" onClick={onFix}>
-          Fix Time
+          Fix time
         </button>
         <button class="btn bad" onClick={remove}>
           Delete
@@ -80,10 +80,10 @@ export function Sessions() {
       <h1>Sessions</h1>
       {all && !list.length && (
         <Empty>
-          <p>{state.value?.session ? "Your First Session Is Running. It Shows Up Here When You End It." : "No Sessions Yet. Start One Before You Set Sail, and End It When You're Done."}</p>
+          <p>{state.value?.session ? "Your first session is running. It shows up here when you end it." : "No sessions yet. Start one before you set sail, and end it when you're done."}</p>
           {!state.value?.session && (
             <button class="btn p" onClick={startSession}>
-              Start Session
+              Start session
             </button>
           )}
         </Empty>
@@ -94,9 +94,9 @@ export function Sessions() {
           <thead>
             <tr>
               <th>Date</th>
-              <th class="hide-s">Time Played</th>
+              <th class="hide-s">Time played</th>
               <th class="r">Gold</th>
-              <th class="gap rate">Gold an Hour</th>
+              <th class="gap rate">Gold an hour</th>
               <th class="r hide-s">Doubloons</th>
               <th class="gap hide-s">Levels</th>
               <th class="r hide-s">Unlocks</th>
@@ -112,7 +112,7 @@ export function Sessions() {
                   {duration(s.minutes)}
                   {s.minutes >= TOO_LONG && (
                     <button class="btn tiny" onClick={() => (fix.value = s.id)}>
-                      Fix Time
+                      Fix time
                     </button>
                   )}
                 </td>

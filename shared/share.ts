@@ -7,6 +7,10 @@ export interface ShareParts { money: boolean; levels: boolean; unlocks: boolean;
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toLocaleString("en-US")}`;
 
+/** What was bought during a session, as "1,200 gold". Empty when nothing was. */
+export const spentText = (s: Session) =>
+  ([["gold", s.spent.gold], ["doubloons", s.spent.doubloons], ["ancient coins", s.spent.ancientCoins]] as const).filter(([, v]) => v > 0).map(([name, v]) => `${v.toLocaleString("en-US")} ${name}`);
+
 /** Session summary to paste elsewhere. */
 export function shareText(s: Session, format: ShareFormat, parts: ShareParts): string {
   const date = new Date(s.startedAt).toLocaleDateString();
@@ -29,6 +33,7 @@ export function shareText(s: Session, format: ShareFormat, parts: ShareParts): s
     if (format === "discord") out.push("```ansi", ...money.map(([l, v, c]) => `\u001b[2;${c}m${signed(v)} ${l}\u001b[0m`), "```");
     else out.push("", ...money.map(([l, v]) => `${bullet}${bold(l)}: ${signed(v)}`));
   }
+  if (parts.money && spentText(s).length) out.push("", `Spent ${spentText(s).join(", ")}`);
   if (parts.levels && levels.length) out.push("", bold("Levels"), ...levels.map((l) => bullet + l));
   if (parts.unlocks) for (const [title, list] of groups) if (list.length) out.push("", bold(title), ...list.map((u) => bullet + u.name));
   if (parts.notes && s.notes.trim()) out.push("", format === "plain" ? s.notes.trim() : s.notes.trim().split("\n").map((l) => `> ${l}`).join("\n"));

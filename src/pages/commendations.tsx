@@ -3,16 +3,17 @@ import { useEffect, useRef } from "preact/hooks";
 import { COMPANIES, companyById } from "../../shared/companies.ts";
 import { type Filter, filterItems, groupsOf, inPlace, ofKind, type Place, type Sort, type Status } from "../../shared/filter.ts";
 import { progressOf } from "../../shared/progress.ts";
-import type { Item, ItemDetail } from "../../shared/types.ts";
-import { act, api, go, items, route, saveSettings, settings, state, stored, want } from "../store.ts";
-import { About, day, Dialog, Emblem, Empty, ItemBar, n, Out, Seg, Switch } from "../ui/bits.tsx";
+import type { Item } from "../../shared/types.ts";
+import { go, items, pinned, route, saveSettings, settings, stored, togglePin, want } from "../store.ts";
+import { About, CompanyTag, companyColor, Dialog, Emblem, Empty, ItemBar, n, Seg, Switch } from "../ui/bits.tsx";
+import { Detail } from "../ui/detail.tsx";
 import { Icon } from "../ui/icons.tsx";
 
 const place = stored<Place>("ledgerPlace", { company: "", group: "" });
 const search = signal("");
 const SORTS: { value: Sort; label: string }[] = [
-  { value: "closest", label: "Closest First" },
-  { value: "furthest", label: "Furthest First" },
+  { value: "closest", label: "Closest first" },
+  { value: "furthest", label: "Furthest first" },
   { value: "name", label: "A to Z" },
 ];
 const STATUS: { value: Status; label: string }[] = [
@@ -22,8 +23,8 @@ const STATUS: { value: Status; label: string }[] = [
 ];
 const KINDS = [
   { id: "commendation", label: "Commendations", about: "" },
-  { id: "achievement", label: "Xbox Achievements", about: "" },
-  { id: "legacy", label: "Legacy", about: "Retired, or No Longer Earnable" },
+  { id: "achievement", label: "Xbox achievements", about: "" },
+  { id: "legacy", label: "Legacy", about: "Retired, or no longer earnable" },
 ];
 
 const ledger = () => settings.value!.ledger;
@@ -47,7 +48,7 @@ function Tree({ onPick }: { onPick?: () => void }) {
     const on = here.company === p.company && here.group === p.group;
     return (
       <button class={`${on ? "on" : ""} ${depth ? `sub d${depth}` : ""}`} aria-current={on || undefined} onClick={() => pick(p)}>
-        {!depth && (emblem ? <Emblem id={emblem} /> : <span />)}
+        {!depth && <Emblem id={emblem ?? "everything"} />}
         <span>{label}</span>
         <span class={`num mut ${c.done === c.total ? "full" : ""}`}>
           {c.done}/{c.total}
@@ -75,18 +76,30 @@ function Tree({ onPick }: { onPick?: () => void }) {
 }
 
 function Row({ i, on }: { i: Item; on: boolean }) {
+  const v = progressOf(i);
+  const pin = pinned(i.id);
   return (
-    <a class={`row ${on ? "on" : ""}`} href={`#/commendations/${encodeURIComponent(i.id)}`} aria-current={on || undefined}>
-      <Emblem id={i.company} />
+    <div class={`row ${on ? "on" : ""}`} style={{ "--c": companyColor(i.company) }}>
       <div>
-        <b>{i.name}</b>
+        <div class="tl">
+        <a class="cover" href={`#/commendations/${encodeURIComponent(i.id)}`} aria-current={on || undefined}>
+          {i.name}
+        </a>
+        {place.value.company !== i.company && <CompanyTag id={i.company} />}
         {i.kind === "achievement" && <small class="tag">Xbox</small>}
         {i.legacy && <small class="tag">Legacy</small>}
+        </div>
         <About item={i} />
       </div>
-      <ItemBar item={i} />
-      <span class="n num">{progressOf(i).text}</span>
-    </a>
+      <div class="prog">
+        <ItemBar item={i} />
+        <span class="num">{v.text}</span>
+        {v.countable && i.kind === "commendation" && <span class="mut">{v.percent}%</span>}
+      </div>
+      <button class={`ib pinbtn ${pin ? "on" : ""}`} aria-label={`${pin ? "Unpin" : "Pin"} ${i.name}`} title={pin ? "Unpin from the Dashboard" : "Pin to the Dashboard"} aria-pressed={pin} onClick={() => togglePin(i)}>
+        <Icon name="pin" />
+      </button>
+    </div>
   );
 }
 
@@ -113,95 +126,6 @@ function List({ found, selected }: { found: Item[]; selected: string }) {
   );
 }
 
-function Detail({ id }: { id: string }) {
-  const item = useSignal<ItemDetail | null>(null);
-  const failed = useSignal("");
-  const version = state.value?.itemsVersion;
-  useEffect(() => {
-    let current = true;
-    failed.value = "";
-    api<ItemDetail>("GET", `/items/${encodeURIComponent(id)}`)
-      .then((v) => current && (item.value = v))
-      .catch((e) => current && (failed.value = e.message));
-    return () => void (current = false);
-  }, [id, version]);
-  if (failed.value) return <p class="mut">{failed.value}</p>;
-  const i = item.value;
-  if (!i) return <p class="mut">Loading</p>;
-  const v = progressOf(i);
-  const pinned = state.value!.pins.some((p) => p.id === i.id);
-  const twin = i.twinId && items.value?.find((x) => x.id === i.twinId);
-  return (
-    <div class="detail">
-      <div class="hero">
-        {i.image && <img alt="" src={i.image} onError={(e) => i.officialImage && e.currentTarget.src !== i.officialImage && (e.currentTarget.src = i.officialImage)} />}
-        <div>
-          <h2>{i.name}</h2>
-          <span class="mut">{[companyById(i.company).name, i.arc !== i.group && i.arc, i.group].filter(Boolean).join(", ")}</span>
-        </div>
-      </div>
-      <p>{i.description}</p>
-      <p class="score">
-        <b class="num">{v.text}</b>
-        {v.countable && i.kind === "commendation" && (
-          <span class="mut">
-            {v.percent}%, {n(i.target - i.value)} to Go
-          </span>
-        )}
-        {i.unlockedAt && <span class="mut">{day(i.unlockedAt, true)}</span>}
-      </p>
-      <ItemBar item={i} />
-      {i.steps.length > 1 && (
-        <div class="steps">
-          {i.steps.map((s) => {
-            const done = i.completed || s.grade < i.grade || s.need <= i.value;
-            return (
-              <>
-                <span>Grade {s.grade}</span>
-                <span class="num">{n(s.need)}</span>
-                <span class={done ? "" : "mut"}>{done ? "Done" : i.known ? `${n(s.need - i.value)} Left` : ""}</span>
-              </>
-            );
-          })}
-        </div>
-      )}
-      {i.rewards.length > 0 && (
-        <>
-          <h3>Rewards</h3>
-          {i.rewards.map((r) => (
-            <div class="rw">
-              {r.image && <img alt="" src={r.image} loading="lazy" />}
-              <span>
-                {r.link ? (
-                  <Out class="link" href={r.link}>
-                    {r.name}
-                  </Out>
-                ) : (
-                  r.name
-                )}
-                <br />
-                <span class="mut">{r.type}</span>
-              </span>
-            </div>
-          ))}
-        </>
-      )}
-      <div class="btns foot">
-        <button class="btn" onClick={() => act(api(pinned ? "DELETE" : "PUT", `/pins/${encodeURIComponent(i.id)}`), pinned ? "Unpinned" : "Pinned to the Dashboard")}>
-          <Icon name="pin" />
-          {pinned ? "Unpin" : "Pin"}
-        </button>
-        {i.sotdbUrl && <Out href={i.sotdbUrl}>Open on sotdb.gg</Out>}
-        {twin && (
-          <a class="btn" href={`#/commendations/${encodeURIComponent(twin.id)}`}>
-            {twin.kind === "achievement" ? "Xbox Achievement" : "Commendation"}
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
 const wideQuery = matchMedia("(min-width: 1240px)");
 const roomy = signal(wideQuery.matches);
 wideQuery.addEventListener("change", (e) => (roomy.value = e.matches));
@@ -218,16 +142,21 @@ export function Commendations() {
   const found = useComputed(() => filterItems(items.value ?? [], wanted.value));
   // On wide screens the side panel is never empty: it shows the first result until one is picked.
   const selected = route.value.arg || (roomy.value ? (found.value[0]?.id ?? "") : "");
-  const where = place.value.group || (place.value.company ? companyById(place.value.company).name : "All Companies");
+  const where = place.value.group || (place.value.company ? companyById(place.value.company).name : "All companies");
   const close = () => go("commendations");
   return (
     <>
       <h1>Commendations</h1>
       <div class="led">
-        {roomy.value && <Tree />}
-        <div>
+        {roomy.value && (
+          <section class="pane treepane">
+            <h2>Companies</h2>
+            <Tree />
+          </section>
+        )}
+        <section class="pane listpane">
           <div class="tools">
-            <input class="fld" type="search" aria-label="Search Commendations" placeholder="Search Commendations" value={search.value} onInput={(e) => (search.value = e.currentTarget.value)} />
+            <input class="fld" type="search" aria-label="Search commendations" placeholder="Search commendations" value={search.value} onInput={(e) => (search.value = e.currentTarget.value)} />
             <Seg label="Status" value={l.status} options={STATUS} onPick={(status) => setLedger({ status })} />
             {!roomy.value && (
               <button class="btn" onClick={() => (companies.value = true)}>
@@ -245,11 +174,11 @@ export function Commendations() {
             </button>
           </div>
           <p class="mut count" aria-live="polite">
-            {items.value ? `${n(found.value.length)} ${STATUS.find((s) => s.value === l.status)!.label === "All" ? "Listed" : STATUS.find((s) => s.value === l.status)!.label}${place.value.company ? ` in ${where}` : ""}` : "Loading"}
+            {items.value ? `${n(found.value.length)} ${STATUS.find((s) => s.value === l.status)!.label === "All" ? "listed" : STATUS.find((s) => s.value === l.status)!.label.toLowerCase()}${place.value.company ? ` in ${where}` : ""}` : "Loading"}
           </p>
           {items.value && !found.value.length && (
             <Empty>
-              <p>{items.value.length ? "Nothing Matches These Filters." : "No Commendations Yet. Sync Your Pirate, or Wait for the sotdb.gg List to Finish Downloading."}</p>
+              <p>{items.value.length ? "Nothing matches these filters." : "No commendations yet. Sync your pirate, or wait for the sotdb.gg list to finish downloading."}</p>
               {items.value.length > 0 && (
                 <button
                   class="btn"
@@ -259,14 +188,14 @@ export function Commendations() {
                     void setLedger({ status: "all" });
                   }}
                 >
-                  Clear Filters
+                  Clear filters
                 </button>
               )}
             </Empty>
           )}
           <List found={found.value} selected={selected} />
-        </div>
-        {roomy.value && <aside class="det">{selected && <Detail id={selected} />}</aside>}
+        </section>
+        {roomy.value && <aside class="pane det">{selected && <Detail id={selected} />}</aside>}
       </div>
       {!roomy.value && route.value.arg && (
         <Dialog title="Commendation" side onClose={close}>
@@ -278,7 +207,7 @@ export function Commendations() {
           <Tree />
           <div class="btns foot">
             <button class="btn p" onClick={() => (companies.value = false)}>
-              Show Results
+              Show results
             </button>
           </div>
         </Dialog>

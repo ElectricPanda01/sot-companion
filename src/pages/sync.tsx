@@ -3,7 +3,7 @@ import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { ago } from "../../shared/time.ts";
 import { buildBookmarklet, GAME, PROFILE_URL } from "../bookmarklet.ts";
-import { api, copyText, loadState, now, requestSync, saveSettings, say, settings, state } from "../store.ts";
+import { api, copyText, go, loadState, now, requestSync, route, saveSettings, say, settings, state } from "../store.ts";
 import { n, Out, Switch } from "../ui/bits.tsx";
 import { Icon } from "../ui/icons.tsx";
 
@@ -21,10 +21,10 @@ function Paste({ onDone }: { onDone?: () => void }) {
       try {
         data = JSON.parse(raw);
       } catch {
-        throw new Error("That Isn't Complete Profile Data. Copy It Again, from the First { to the Last }.");
+        throw new Error("That isn't complete profile data. Copy it again, from the first { to the last }.");
       }
       const r = await send(data, source);
-      say(`Synced ${r.name}, ${n(r.items)} Commendations and Achievements`);
+      say(`Synced ${r.name}, ${n(r.items)} commendations and achievements`);
       text.value = "";
       onDone?.();
     } catch (e) {
@@ -34,7 +34,7 @@ function Paste({ onDone }: { onDone?: () => void }) {
   };
   return (
     <div class="form">
-      <textarea class="fld code" aria-label="Profile Data" rows={3} placeholder="Paste Profile Data Here" value={text.value} onInput={(e) => (text.value = e.currentTarget.value)} />
+      <textarea class="fld code" aria-label="Profile data" rows={3} placeholder="Paste profile data here" value={text.value} onInput={(e) => (text.value = e.currentTarget.value)} />
       {error.value && (
         <p class="error" role="alert">
           {error.value}
@@ -45,7 +45,7 @@ function Paste({ onDone }: { onDone?: () => void }) {
           {busy.value ? "Importing" : "Import"}
         </button>
         <label class="btn">
-          Choose a File
+          Choose a file
           <input
             type="file"
             accept=".json,application/json"
@@ -66,31 +66,31 @@ function Paste({ onDone }: { onDone?: () => void }) {
 function Helper() {
   const h = state.value!.helper;
   const s = settings.value!;
-  const STATES: Record<string, string> = { idle: "Waiting for the Next Sync", syncing: "Syncing Now", "sign-in": "Sign In Needed", paused: "Paused", error: "Needs Attention" };
+  const STATES: Record<string, string> = { idle: "Waiting for the next sync", syncing: "Syncing now", "sign-in": "Sign in needed", paused: "Paused", error: "Needs attention" };
   return (
     <>
       <p>
-        <b class={h.connected ? "good" : ""}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not Connected"}</b>
+        <b class={h.connected ? "good" : ""}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not connected"}</b>
         {h.connected && h.message && <span class="mut"> {h.message}</span>}
-        {!h.connected && h.lastSeen && <span class="mut"> Last Seen {ago(h.lastSeen, now.value)}</span>}
+        {!h.connected && h.lastSeen && <span class="mut"> Last seen {ago(h.lastSeen, now.value)}</span>}
       </p>
       {!h.connected && (
         <>
-          <p class="mut">An Extension for Edge or Chrome Syncs for You While Your Browser Is Open. It Uses the Sign-In You Already Have on the Game's Site.</p>
+          <p class="mut">An extension for Edge or Chrome syncs for you while your browser is open. It uses the sign-in you already have on the game's site.</p>
           <ol>
             <li>
               <span>
-                Open <code>edge://extensions</code> or <code>chrome://extensions</code> and Turn On Developer Mode.
+                Open <code>edge://extensions</code> or <code>chrome://extensions</code> and turn on Developer Mode.
               </span>
             </li>
             <li>
               <span>
-                Choose Load Unpacked and Pick the <code>extension</code> Folder from the App's Files.
+                Choose Load Unpacked and pick the <code>extension</code> folder from the app's files.
               </span>
             </li>
             <li>
               <span>
-                Connect It to <code>{location.origin}</code> with Your Access Token.
+                Connect it to <code>{location.origin}</code> with your password (APP_TOKEN).
               </span>
             </li>
           </ol>
@@ -98,23 +98,34 @@ function Helper() {
       )}
       {h.connected && h.state === "sign-in" && (
         <div class="btns">
-          <Out href={PROFILE_URL}>Sign In on the Game's Site</Out>
+          <Out href={PROFILE_URL}>Sign in on the game's site</Out>
         </div>
       )}
       {(h.connected || h.lastSeen) && (
         <>
-          <Switch label="Sync Automatically" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
+          <Switch label="Sync automatically" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
           <div class="btns">
             <label class="inline">
               Every
-              <select class="fld pickone" value={s.syncMinutes} onChange={(e) => saveSettings({ syncMinutes: Number(e.currentTarget.value) })}>
-                {[...new Set([5, 10, 15, 30, 60, s.syncMinutes])].sort((a, b) => a - b).map((m) => (
-                  <option value={m}>{m} Minutes</option>
-                ))}
-              </select>
+              <input
+                class="fld count4"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={1440}
+                required
+                value={s.syncMinutes}
+                onChange={(e) => {
+                  // An empty or impossible number goes back to what was saved.
+                  const v = Math.round(e.currentTarget.valueAsNumber);
+                  if (v >= 1 && v <= 1440) void saveSettings({ syncMinutes: v });
+                  else e.currentTarget.value = String(s.syncMinutes);
+                }}
+              />
+              {s.syncMinutes === 1 ? "minute" : "minutes"}
             </label>
             <button class="btn" disabled={!h.connected} onClick={() => requestSync()}>
-              Sync Now
+              Sync now
             </button>
           </div>
         </>
@@ -140,25 +151,25 @@ export function SyncPanel({ onDone }: { onDone?: () => void }) {
         <h3>With a Bookmark</h3>
         <ol>
           <li>
-            <span>Drag This Button to Your Bookmarks Bar. You Only Do This Once.</span>
+            <span>Drag this button to your bookmarks bar. You only do this once.</span>
             <div class="btns">
-              <a class="btn p" href={code} draggable onClick={(e) => (e.preventDefault(), say("Drag It to Your Bookmarks Bar Instead of Clicking It"))}>
+              <a class="btn p" href={code} draggable onClick={(e) => (e.preventDefault(), say("Drag it to your bookmarks bar instead of clicking it"))}>
                 <Icon name="sync" />
-                Sync Pirate
+                Sync pirate
               </a>
-              <button class="btn" onClick={async () => ((await copyText(code)) ? say("Copied. Paste It as the Address of a New Bookmark.") : say("Your Browser Blocked Copying. Drag the Button Instead.", true))}>
-                Copy Instead
+              <button class="btn" onClick={async () => ((await copyText(code)) ? say("Copied. Paste it as the address of a new bookmark.") : say("Your browser blocked copying. Drag the button instead.", true))}>
+                Copy instead
               </button>
             </div>
           </li>
           <li>
-            <span>Open Your Profile and Sign In with Your Xbox Account If It Asks.</span>
+            <span>Open your profile and sign in with your Xbox account if it asks.</span>
             <div class="btns">
-              <Out href={PROFILE_URL}>Open My Profile</Out>
+              <Out href={PROFILE_URL}>Open my profile</Out>
             </div>
           </li>
           <li>
-            <span>Click the Bookmark There. Everything You Earned Is Brought in Within a Few Seconds.</span>
+            <span>Click the bookmark there. Everything you earned is brought in within a few seconds.</span>
           </li>
         </ol>
       </section>
@@ -176,7 +187,7 @@ export function SyncPanel({ onDone }: { onDone?: () => void }) {
 
 /** Opened by the bookmark. Takes a profile only from seaofthieves.com. */
 export function Receive() {
-  const text = useSignal("Waiting for Your Profile");
+  const text = useSignal("Waiting for your profile");
   const stage = useSignal<"wait" | "done" | "failed">("wait");
   const opener = window.opener as Window | null;
   useEffect(() => {
@@ -187,7 +198,7 @@ export function Receive() {
       text.value = "Importing";
       try {
         const r = await send(e.data.data, "Bookmark");
-        text.value = `Synced ${r.name}, ${n(r.items)} Commendations and Achievements`;
+        text.value = `Synced ${r.name}, ${n(r.items)} commendations and achievements`;
         stage.value = "done";
         opener?.postMessage({ type: "sot-done" }, GAME);
         setTimeout(() => close(), 2500);
@@ -204,51 +215,76 @@ export function Receive() {
     <div class="alone">
       <h1>Sync Your Pirate</h1>
       <p class={stage.value === "failed" ? "error" : ""} role="status">
-        {opener || stage.value !== "wait" ? text.value : "Your Browser Kept This Window Apart from the Game's Page. Use Copy Data There, Then Paste It Here."}
+        {opener || stage.value !== "wait" ? text.value : "Your browser kept this window apart from the game's page. Use Copy Data there, then paste it here."}
       </p>
       {(!opener || stage.value === "failed") && (
         <Paste
           onDone={() => {
             stage.value = "done";
-            text.value = "Synced. You Can Close This Window.";
+            text.value = "Synced. You can close this window.";
           }}
         />
       )}
       {stage.value === "done" && (
         <a class="btn p" href="/">
-          Open the Companion
+          Open the companion
         </a>
       )}
     </div>
   );
 }
 
+/** The password is APP_TOKEN on the server. A device that is already signed in can hand out a short code instead. */
 export function Login({ onDone }: { onDone: () => void }) {
-  const token = useSignal("");
+  const given = useSignal("");
+  const show = useSignal(false);
+  const busy = useSignal(false);
   const error = useSignal("");
-  const submit = async (e: Event) => {
-    e.preventDefault();
+  const signIn = async (token: string) => {
+    busy.value = true;
+    error.value = "";
     try {
-      await api("POST", "/login", { token: token.value });
+      await api("POST", "/login", { token });
       onDone();
       await loadState();
     } catch (err) {
       error.value = (err as Error).message;
     }
+    busy.value = false;
   };
+  useEffect(() => {
+    const { page, arg } = route.peek();
+    if (page !== "join") return;
+    go("dashboard");
+    void signIn(arg);
+  }, []);
   return (
-    <form class="alone" onSubmit={submit}>
+    <form
+      class="alone"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void signIn(given.value);
+      }}
+    >
+      <img src="/icon.svg" alt="" width="64" height="64" />
       <h1>Sign In</h1>
-      <p class="mut">Enter the Access Token You Set as APP_TOKEN on the Server. This Browser Remembers It.</p>
-      <input class="fld" type="password" aria-label="Access Token" autocomplete="current-password" autofocus value={token.value} onInput={(e) => (token.value = e.currentTarget.value)} />
+      {/* Lets password managers save and fill this in like any other account. */}
+      <input type="text" name="username" value="companion" autocomplete="username" hidden readOnly />
+      <div class="inline">
+        <input class="fld" name="password" type={(show.value ? "text" : "password") as "text"} aria-label="Password or code" placeholder="Password or 6-digit code" autocomplete="current-password" autofocus value={given.value} onInput={(e) => (given.value = e.currentTarget.value)} />
+        <button type="button" class="btn" aria-pressed={show.value} onClick={() => (show.value = !show.value)}>
+          {show.value ? "Hide" : "Show"}
+        </button>
+      </div>
       {error.value && (
         <p class="error" role="alert">
           {error.value}
         </p>
       )}
-      <button class="btn p" disabled={!token.value.trim()}>
-        Sign In
+      <button class="btn p" disabled={busy.value || !given.value.trim()}>
+        {busy.value ? "Signing in" : "Sign in"}
       </button>
+      <p class="mut">You only do this once per browser. Signed in somewhere else? Get a code there under Settings, Add a Device. The password is the APP_TOKEN set on your server.</p>
     </form>
   );
 }

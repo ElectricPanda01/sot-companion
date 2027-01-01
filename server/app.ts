@@ -15,8 +15,8 @@ import { backupTo } from "./backup.ts";
 import { publish, subscribe } from "./bus.ts";
 import { readEvents, refreshCalendar } from "./calendar.ts";
 import { refreshCatalog } from "./catalog.ts";
-import { APP_TOKEN, BACKUP_DIR, CLIENT_DIR, errorText, log, MAX_UPLOAD, MEDIA_DIR } from "./config.ts";
-import { all, get, readKv, run, writeKv } from "./db.ts";
+import { APP_TOKEN, BACKUP_DIR, CLIENT_DIR, errorText, log, MAX_UPLOAD, MEDIA_DIR, TIME_ZONE } from "./config.ts";
+import { all, get, readKv, run, tx, writeKv } from "./db.ts";
 import { heartbeat, helperStatus, requestSync } from "./helper.ts";
 import { importProfile, ImportError, readCompanies, readItem, readItems, readPins, readProfile } from "./profile.ts";
 import { activeSession, addMedia, deleteMedia, deleteSession, endSession, patchSession, readSessions, SessionError, startSession } from "./sessions.ts";
@@ -59,6 +59,8 @@ function state(): AppState {
     helper: helperStatus(),
     itemsVersion: readKv("itemsVersion", 0),
     totals: get<AppState["totals"]>("SELECT coalesce(sum(completed), 0) done, count(*) total FROM items WHERE kind = 'commendation'")!,
+    zone: TIME_ZONE,
+    locked: !!APP_TOKEN,
   };
 }
 
@@ -93,24 +95,42 @@ app.use("/api/*", async (c, next) => {
 
 app.get("/api/health", (c) => c.json({ ok: !!get("SELECT 1") }));
 
+/** A short code, shown on a device that is signed in, that signs in one other device. */
+let pairing: { code: string; until: number; tries: number } | null = null;
+function usePairing(code: string) {
+  if (!pairing || !/^\d{6}$/.test(code)) return false;
+  if (Date.now() > pairing.until) pairing = null;
+  else if (same(code, pairing.code)) {
+    pairing = null;
+    return true;
+  } else if (++pairing.tries >= 5) pairing = null;
+  return false;
+}
+
 let failures: number[] = [];
 app.post("/api/login", async (c) => {
   failures = failures.filter((t) => t > Date.now() - 60_000);
   if (failures.length >= 10) return c.json({ error: "Too many attempts. Wait a minute and try again." }, 429);
-  const { token } = await body(c);
-  if (!APP_TOKEN || same(String(token ?? "").trim(), APP_TOKEN)) {
+  const given = String((await body(c)).token ?? "").trim();
+  if (!APP_TOKEN || same(given, APP_TOKEN) || usePairing(given.replace(/\s/g, ""))) {
     if (APP_TOKEN) setCookie(c, COOKIE, cookieValue, { httpOnly: true, sameSite: "Strict", path: "/", maxAge: 34_560_000, secure: c.req.header("x-forwarded-proto") === "https" });
     return ok(c);
   }
   failures.push(Date.now());
-  return c.json({ error: "That isn't the access token." }, 401);
+  return c.json({ error: "That isn't the password, or the code has run out." }, 401);
 });
 
 for (const path of ["/api/*", "/media/*"])
   app.use(path, async (c, next) => {
-    if (!signedIn(c)) return c.json({ error: "Sign in with the access token.", signIn: true }, 401);
+    if (!signedIn(c)) return c.json({ error: "Sign in first.", signIn: true }, 401);
     await next();
   });
+
+app.post("/api/pair", (c) => {
+  if (!APP_TOKEN) throw new HTTPException(400, { message: "No password is set here, so other devices don't need a code." });
+  pairing = { code: String(crypto.randomInt(1_000_000)).padStart(6, "0"), until: Date.now() + 600_000, tries: 0 };
+  return c.json({ code: pairing.code, until: new Date(pairing.until).toISOString() });
+});
 
 app.get("/api/stream", (c) => {
   c.header("X-Accel-Buffering", "no"); // stops nginx, and so Synology's reverse proxy, from holding events back
@@ -149,10 +169,21 @@ app.post("/api/import", bodyLimit({ maxSize: 40 * 1024 * 1024 }), async (c) => {
   return c.json({ ok: true, name: p.name, items: p.items.length });
 });
 
+/** The whole list in its new order. Pins it leaves out keep their place at the end. */
+app.put("/api/pins", async (c) => {
+  const { order } = await body(c);
+  if (!Array.isArray(order)) throw new HTTPException(400, { message: "Expected the pins in their new order." });
+  tx(() => {
+    run("UPDATE pins SET position = position + 10000");
+    order.slice(0, 5000).forEach((id, k) => run("UPDATE pins SET position = ? WHERE item_id = ?", k, String(id)));
+  });
+  publish("state");
+  return ok(c);
+});
 app.put("/api/pins/:id", (c) => {
   const item = readItem(c.req.param("id"));
   if (!item) throw new HTTPException(404, { message: "That commendation isn't in the current data." });
-  run("INSERT OR IGNORE INTO pins (item_id, name, pinned_at) VALUES (?, ?, ?)", item.id, item.name, new Date().toISOString());
+  run("INSERT OR IGNORE INTO pins (item_id, name, pinned_at, position) VALUES (?, ?, ?, (SELECT coalesce(max(position), -1) + 1 FROM pins))", item.id, item.name, new Date().toISOString());
   publish("state");
   return ok(c);
 });

@@ -31,6 +31,12 @@ const PATHS = {
   sound: '<path d="M3 8v4h3l4 3.500v-11L6 8zM13 7.500c1.300 1.500 1.300 3.500 0 5M15.500 5c2.600 3 2.600 7 0 10"/>',
   mute: '<path d="M3 8v4h3l4 3.500v-11L6 8zM13 8l4 4M17 8l-4 4"/>',
   filter: '<path d="M3 5h14M6 10h8M8.500 15h3"/>',
+  play: '<path d="M6 4v12l10-6z"/>',
+  stop: '<path d="M5 5h10v10H5z"/>',
+  pause: '<path d="M7 4v12M13 4v12"/>',
+  redo: '<path d="M15.500 10a5.500 5.500 0 1 1-2-4.300M14 2v4h-4"/>',
+  flag: '<path d="M5 18V3h10l-2.500 3.500L15 10H5"/>',
+  key: '<circle cx="6.500" cy="13.500" r="3.500"/><path d="m9 11 7-7M13 7l2.500 2.500"/>',
   check: '<path d="m4 10.500 4 4 8-9"/>',
 };
 export type IconName = keyof typeof PATHS;

@@ -15,10 +15,20 @@ export const pans = stored<(Pan | null)[]>("pans", [null, null, null, null]);
 export const panCount = computed(() => pans.value.filter(Boolean).length);
 const setPan = (k: number, p: Pan | null) => (pans.value = pans.peek().map((v, n) => (n === k ? p : v)));
 
-export function cook(k: number, food: string) {
+function cook(k: number, food: string) {
   unlock();
   setPan(k, { food, since: Date.now(), before: 0 });
 }
+/** The next burner to use: an empty one, or one whose food has burnt. */
+export const freeBurner = computed(() => {
+  const empty = pans.value.findIndex((p) => !p);
+  return empty >= 0 ? empty : pans.value.findIndex((p) => p?.burnt);
+});
+export const cookNext = (food: string) => void (freeBurner.peek() >= 0 && cook(freeBurner.peek(), food));
+export const recook = (k: number) => {
+  const p = pans.peek()[k];
+  if (p) cook(k, p.food);
+};
 export const togglePan = (k: number) => {
   const p = pans.peek()[k];
   unlock();

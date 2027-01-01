@@ -66,6 +66,14 @@ const MIGRATIONS = [
     count INTEGER NOT NULL DEFAULT 0, warnings TEXT NOT NULL DEFAULT '[]'
   );
   `,
+  `
+  ALTER TABLE pins ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+  UPDATE pins SET position = (SELECT count(*) FROM pins p WHERE p.pinned_at < pins.pinned_at);
+
+  -- "spent" is what was bought during a session; "track" adds up every rise in the balance while one runs.
+  ALTER TABLE sessions ADD COLUMN spent TEXT NOT NULL DEFAULT '{"gold":0,"doubloons":0,"ancientCoins":0}';
+  ALTER TABLE sessions ADD COLUMN track TEXT;
+  `,
 ];
 
 ensureDirs();

@@ -12,20 +12,17 @@ const load = () => chrome.storage.local.get(START);
 const save = (values) => chrome.storage.local.set(values);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const SMALL = /^(a|an|and|as|at|but|by|for|from|in|of|on|or|the|to)$/;
-const titled = (text) => text.split(" ").map((w, k, all) => (k && SMALL.test(w) && !/[.!?]$/.test(all[k - 1]) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
-
 async function post(server, token, route, body) {
   let res;
   try {
     // The custom header also tells the companion that this isn't another website's page.
     res = await fetch(`${server}/api${route}`, { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", "X-App-Token": token || "none" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
   } catch {
-    throw new Error("Your Companion Can't Be Reached. Check the Address and That It's Running.");
+    throw new Error("Your companion can't be reached. Check the address and that it's running.");
   }
-  if (res.status === 401) throw new Error("Your Companion Didn't Accept the Access Token.");
+  if (res.status === 401) throw new Error("Your companion didn't accept the password.");
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error ? titled(data.error) : "That Address Answered, but It Isn't the Companion.");
+  if (!res.ok || !data) throw new Error(data?.error ?? "That address answered, but it isn't the companion.");
   return data;
 }
 
@@ -100,7 +97,7 @@ async function sync({ asked = false, tabId } = {}) {
         if (data && s.pirate) await save({ useTab: true });
       }
     }
-    if (!data) return await save({ state: "sign-in", message: "Sign In to Sea of Thieves to Keep Syncing." });
+    if (!data) return await save({ state: "sign-in", message: "Sign in to Sea of Thieves to keep syncing." });
     data.gamertag ||= s.pirate || undefined;
     data.avatarUrl ||= s.avatar || undefined;
     await post(s.server, s.token, "/import?source=Extension", data);

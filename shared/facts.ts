@@ -52,8 +52,8 @@ export const WORLD_EVENTS: { group: string; names: string[] }[] = [
 export const CREWS = ["Solo Sloop", "Duo Sloop", "Brigantine", "Galleon"];
 
 export const LINKS = [
-  { name: "Storm Tracker Map", about: "Live Storm Position on Merfolk's Lullaby", url: "https://www.merfolkslullaby.com/map?tab=weather" },
-  { name: "Submit a Support Ticket", about: "Crashes, Bugs, Account Issues and Missing Twitch Drops", url: "https://support.seaofthieves.com/requests/new" },
-  { name: "Report a Player", about: "Toxicity, Harassment or Cheating. Rare Asks for Video Proof with the Gamertag Visible", url: "https://support.seaofthieves.com/hc/en-gb/articles/360016887200-How-to-report-a-player" },
-  { name: "Code of Conduct", about: "The Pirate Code and Ban Policy", url: "https://www.seaofthieves.com/code-of-conduct" },
+  { name: "Storm Tracker Map", about: "Live storm position on Merfolk's Lullaby", url: "https://www.merfolkslullaby.com/map?tab=weather" },
+  { name: "Submit a Support Ticket", about: "Crashes, bugs, account issues and missing Twitch drops", url: "https://support.seaofthieves.com/requests/new" },
+  { name: "Report a Player", about: "Toxicity, harassment or cheating. Rare asks for video proof with the gamertag visible", url: "https://support.seaofthieves.com/hc/en-gb/articles/360016887200-How-to-report-a-player" },
+  { name: "Code of Conduct", about: "The Pirate Code and ban policy", url: "https://www.seaofthieves.com/code-of-conduct" },
 ];

@@ -13,12 +13,19 @@ const page = (name: string) => fs.readFileSync(new URL(`fixtures/${name}.html`, 
 test("reads companies, guilds, money and commendations", () => {
   const p = parseProfile(pirate());
   assert.deepEqual([p.name, p.title, p.gold, p.doubloons, p.ancientCoins], ["Test Pirate", "Deckhand", 1000, 20, 3]);
-  assert.deepEqual(p.guilds, [{ name: "Test Guild", level: 3, progress: 0.4 }]);
+  assert.deepEqual(p.guilds, [{ name: "Test Guild", motto: "Onward", level: 203, distinction: 2, progress: 0.4, icon: "Skull with jester hat", colours: "Light blue and navy blue" }]);
   assert.equal(p.hourglass!.guardians.level, 12);
   const by = (n: string) => p.items.find((i) => i.name === n)!;
   assert.equal(by("Finished & Filed").completed, true);
   assert.equal(by("One Off").completed, false, "a missing Completed key means unfinished");
   assert.equal(by("Tide Turner (Legacy)").group, "The Test Tide");
+});
+
+test("only the pirate's own milestones are kept, in the game's groups", () => {
+  const p = parseProfile(pirate());
+  assert.deepEqual(p.milestones, [{ title: "The Voyager", items: [{ id: "miles", label: "Nautical Miles Sailed", value: 12414, level: 4, progress: 0.25, left: 90 }] }]);
+  assert.equal(p.lifetimeGold, 50_000);
+  assert.deepEqual(parseProfile(pirate(1, { captaincy: undefined })).milestones, []);
 });
 
 test("an export from an expired login is refused", () => {

@@ -6,8 +6,8 @@ import { publish } from "./bus.ts";
 import { log } from "./config.ts";
 import { all, get, readKv, run, tx, writeKv } from "./db.ts";
 import { type BuiltItem, buildItems, type CatalogRow } from "./items.ts";
-import { type ParsedProfile, parseProfile, profileProblem, STATS, unwrap } from "./profile-parse.ts";
-import { onProfileImported } from "./sessions.ts";
+import { PARSER_VERSION, type ParsedProfile, parseProfile, profileProblem, unwrap } from "./profile-parse.ts";
+import { addLifetimeGold, onProfileImported } from "./sessions.ts";
 
 const SECTIONS = ["achievements", "balance", "captaincy", "chest", "flameheart", "overview", "piratelord", "reputation", "seasons-progress"];
 
@@ -61,6 +61,14 @@ export function rebuildItems() {
   return unmatched;
 }
 
+/** After an update, reads the stored export again so new details show without waiting for a sync. */
+export function rereadProfile() {
+  if (!hasProfile() || readKv("parserVersion", 1) >= PARSER_VERSION) return;
+  rebuildItems();
+  addLifetimeGold();
+  log("import", "the stored profile was read again after an update");
+}
+
 function readCatalog(): CatalogRow[] {
   return all<any>("SELECT * FROM catalog ORDER BY rowid").map((r) => ({
     sotdbId: r.sotdb_id, key: r.match_key, name: r.name, description: r.description, path: JSON.parse(r.path),
@@ -72,6 +80,7 @@ function writeDerived(parsed: ParsedProfile | null): string[] {
   if (parsed) {
     const { items: _items, companies, ...profile } = parsed;
     writeKv("profile", profile);
+    writeKv("parserVersion", PARSER_VERSION);
     run("DELETE FROM companies");
     for (const c of companies) run("INSERT INTO companies (id, level, progress, distinction, rank, motto) VALUES (?, ?, ?, ?, ?, ?)", c.id, c.level, c.progress, c.distinction, c.rank, c.motto);
   }
@@ -93,9 +102,7 @@ function writeDerived(parsed: ParsedProfile | null): string[] {
 export function readProfile(): Profile | null {
   const row = get<{ synced_at: string; source: string }>("SELECT synced_at, source FROM raw_profile WHERE id = 1");
   const stored = readKv<Omit<Profile, "syncedAt" | "source"> | null>("profile", null);
-  // Labels come from the code, so rewording one doesn't need a new sync.
-  const stats = stored?.stats.map((s) => ({ ...s, label: STATS.find((d) => d.id === s.id)?.label ?? s.label })) ?? [];
-  return row && stored ? { ...stored, stats, syncedAt: row.synced_at, source: row.source } : null;
+  return row && stored ? { ...stored, syncedAt: row.synced_at, source: row.source } : null;
 }
 
 export function readCompanies(): Company[] {
@@ -116,7 +123,7 @@ const toItem = (r: any): Item => ({
 
 const ITEM_COLUMNS = "id, kind, name, description, company, grp, arc, image, completed, value, threshold, target, grade, max_grade, legacy, known, steps, json_array_length(rewards) reward_count";
 export const readItems = (): Item[] => all(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY sort`).map(toItem);
-export const readPins = (): Item[] => all(`SELECT ${ITEM_COLUMNS} FROM items JOIN (SELECT item_id, pinned_at FROM pins) p ON p.item_id = items.id ORDER BY p.pinned_at`).map(toItem);
+export const readPins = (): Item[] => all(`SELECT ${ITEM_COLUMNS} FROM items JOIN (SELECT item_id, position, pinned_at FROM pins) p ON p.item_id = items.id ORDER BY p.position, p.pinned_at`).map(toItem);
 
 export function readItem(id: string): ItemDetail | null {
   const r = get<any>("SELECT * FROM items WHERE id = ?", id);

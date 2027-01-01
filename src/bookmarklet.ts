@@ -1,5 +1,5 @@
 /**
- * The "Sync Pirate" bookmark. It runs on seaofthieves.com in the user's own signed-in tab, reads the
+ * The "Sync pirate" bookmark. It runs on seaofthieves.com in the user's own signed-in tab, reads the
  * profile the way the page itself does, and hands it to this app through a small window (/receive).
  * It carries no password or access token. Keep it free of `//` comments: it becomes one line.
  */
@@ -28,26 +28,26 @@ const SOURCE = `
   document.body.append(box);
   const say = (t) => { msg.textContent = t; };
   let ready = false, loaded = false, sent = false, over = false;
-  const send = () => { if (ready && loaded && !sent) { sent = true; say("Sending to Your Companion"); win.postMessage({ type: "sot-profile", data }, APP); } };
+  const send = () => { if (ready && loaded && !sent) { sent = true; say("Sending to your companion"); win.postMessage({ type: "sot-profile", data }, APP); } };
   addEventListener("message", (e) => {
     if (e.origin !== APP || !e.data) return;
     if (e.data.type === "sot-ready") { ready = true; send(); }
-    if (e.data.type === "sot-done") { over = true; say("Synced. You Can Close This Tab."); setTimeout(() => box.remove(), 4000); }
+    if (e.data.type === "sot-done") { over = true; say("Synced. You can close this tab."); setTimeout(() => box.remove(), 4000); }
   });
   let n = 0, good = 0;
-  say("Reading Your Profile");
+  say("Reading your profile");
   Promise.all(parts.map((p) => fetch("/api/profilev2/" + p + "?_=" + Date.now(), { cache: "no-store" })
     .then((r) => r.ok ? r.json() : Promise.reject())
     .then((j) => { data[p] = j; good++; })
     .catch(() => {})
-    .then(() => { n++; if (n < parts.length) say("Reading Your Profile, " + n + " of " + parts.length); })
+    .then(() => { n++; if (n < parts.length) say("Reading your profile, " + n + " of " + parts.length); })
   )).then(() => {
-    if (!good) { say("Nothing Came Back. Sign In on This Page, Then Click the Bookmark Again."); win?.close(); button("Close", () => box.remove()); return; }
+    if (!good) { say("Nothing came back. Sign in on this page, then click the bookmark again."); win?.close(); button("Close", () => box.remove()); return; }
     loaded = true;
     send();
     setTimeout(() => {
       if (over || sent && ready) return;
-      say("Your Companion Didn't Answer. Copy the Data and Paste It Into the Sync Screen.");
+      say("Your companion didn't answer. Copy the data and paste it into the sync screen.");
       button("Copy Data", (b) => { const t = document.createElement("textarea"); t.value = JSON.stringify(data); box.append(t); t.select(); document.execCommand("copy"); t.remove(); b.textContent = "Copied"; });
       button("Close", () => box.remove());
     }, 8000);

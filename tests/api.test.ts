@@ -72,6 +72,24 @@ test("a session measures what changed between syncs", async () => {
   assert.equal((await state()).session, null);
 });
 
+test("buying things never lowers what a session earned", async () => {
+  const sync = (gold: number, lifetime: number, doubloons = 20) => call("POST", "/import", { ...pirate(gold, {}, lifetime), balance: { gold, doubloons, ancientCoins: 3 } });
+  await sync(10_000, 100_000);
+  await call("POST", "/sessions");
+  const live = async () => (await state()).session;
+  await sync(13_000, 103_000, 50);
+  await sync(4_000, 103_000, 10); // bought something for 9,000 gold and 40 doubloons
+  assert.deepEqual([(await live()).gold, (await live()).doubloons, (await live()).spent], [3000, 30, { gold: 9000, doubloons: 40, ancientCoins: 0 }]);
+  await sync(5_000, 109_000, 15); // sold 6,000 and bought for 5,000 between the same two syncs
+  assert.deepEqual([(await live()).gold, (await live()).doubloons, (await live()).spent.gold], [9000, 35, 14_000]);
+  await sync(7_000, 109_000, 15); // a source the game's counter leaves out still counts once it shows in the balance
+  assert.equal((await live()).gold, 9000);
+  await call("POST", `/sessions/${(await live()).id}/end`);
+  const [done] = (await call("GET", "/sessions")).body;
+  assert.deepEqual([done.gold, done.spent.gold], [9000, 12_000]);
+  await call("DELETE", `/sessions/${done.id}`);
+});
+
 test("session times can be fixed and restored, but not made impossible", async () => {
   const [s] = (await call("GET", "/sessions")).body;
   const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
@@ -138,7 +156,14 @@ test("goals, notes, pins and event times", async () => {
   await call("PUT", "/pins/hoarderoftests");
   await call("PUT", "/pins/hoarderoftests");
   assert.deepEqual((await state()).pins.map((p: any) => p.id), ["hoarderoftests"]);
-  await call("DELETE", "/pins/hoarderoftests");
+  await call("PUT", "/pins/oneoff");
+  await call("PUT", "/pins/finishedfiled");
+  const order = async () => (await state()).pins.map((p: any) => p.id);
+  assert.deepEqual(await order(), ["hoarderoftests", "oneoff", "finishedfiled"]);
+  await call("PUT", "/pins", { order: ["finishedfiled", "hoarderoftests", "nothing"] });
+  assert.deepEqual(await order(), ["finishedfiled", "hoarderoftests", "oneoff"]);
+  assert.equal((await call("PUT", "/pins", { order: "x" })).status, 400);
+  for (const id of await order()) await call("DELETE", `/pins/${id}`);
   assert.deepEqual((await state()).pins, []);
 
   assert.equal((await call("POST", "/logs", { event: "Fort", seconds: 0 })).status, 400);
@@ -175,6 +200,11 @@ test("the sync helper gets its settings and one sync request", async () => {
   await call("POST", "/helper/sync");
   assert.equal((await beat()).body.syncNow, true);
   assert.equal((await beat()).body.syncNow, false);
+});
+
+test("no codes are given out when no password is set", async () => {
+  assert.equal((await call("POST", "/pair")).status, 400);
+  assert.equal((await state()).locked, false);
 });
 
 test("the backup is a complete database", async () => {

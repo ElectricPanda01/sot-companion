@@ -2,9 +2,9 @@ const $ = (id) => document.getElementById(id);
 const send = (type) => chrome.runtime.sendMessage({ type });
 
 function ago(at) {
-  if (!at) return "Not Synced Yet";
+  if (!at) return "Not synced yet";
   const m = Math.floor((Date.now() - at) / 60_000);
-  return m < 1 ? "Synced Just Now" : m < 60 ? `Synced ${m} m Ago` : m < 1440 ? `Synced ${Math.floor(m / 60)} h Ago` : `Synced ${Math.floor(m / 1440)} d Ago`;
+  return m < 1 ? "Synced just now" : m < 60 ? `Synced ${m} m ago` : m < 1440 ? `Synced ${Math.floor(m / 60)} h ago` : `Synced ${Math.floor(m / 1440)} d ago`;
 }
 
 async function draw() {
@@ -16,7 +16,7 @@ async function draw() {
   const signIn = s.state === "sign-in";
   $("pirate").textContent = s.pirate || "Companion Sync";
   $("last").textContent = ago(s.lastSync);
-  $("status").textContent = s.offline || s.message || (s.state === "syncing" ? "Reading Your Profile" : s.enabled ? `Syncs Every ${s.minutes} Minutes While This Browser Is Open` : "Automatic Sync Is Off in Your Companion's Settings");
+  $("status").textContent = s.offline || s.message || (s.state === "syncing" ? "Reading your profile" : s.enabled ? `Syncs every ${s.minutes === 1 ? "minute" : `${s.minutes} minutes`} while this browser is open` : "Automatic sync is off in your companion's settings");
   $("status").className = s.offline || s.state === "error" ? "bad" : signIn ? "" : "mut";
   $("signin").hidden = !signIn;
   $("sync").disabled = s.state === "syncing";

@@ -12,10 +12,11 @@ You need Docker with Compose. On Synology that is Container Manager.
 
    | Setting | Suggested value | What it is |
    | --- | --- | --- |
-   | `APP_TOKEN` | none, required | A long random password. Each browser asks for it once. |
+   | `APP_TOKEN` | none, required | A long random password. Each browser asks for it once, and a signed-in one can hand out a 6-digit code for the next (Settings, Add a Device). |
    | `DATA_DIR` | `/volume1/docker/sot-companion/data` | The data folder on the NAS |
    | `APP_PORT` | `5070` | The port you open in the browser |
    | `PUID`, `PGID` | `1026`, `100` | The user and group that own the data folder. These are usual for the first user on a Synology. |
+   | `TZ` | empty | Time zone for Gold Rush hours, such as `America/Los_Angeles`. It replaces the one picked in Settings. |
    | `CALENDAR_ID`, `CALENDAR_KEY` | empty | For the event calendar, see below |
 
 4. Stop the old app's container if it is running.

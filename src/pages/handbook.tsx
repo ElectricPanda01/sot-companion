@@ -1,25 +1,31 @@
-import { CHECKED, EMISSARY, EMISSARY_SOURCE, FAST_TRAVEL, FOODS, FOODS_SOURCE, GOLD_RUSH, LINKS } from "../../shared/facts.ts";
+import { CHECKED, EMISSARY_SOURCE, FAST_TRAVEL, FOODS, FOODS_SOURCE, GOLD_RUSH, LINKS } from "../../shared/facts.ts";
 import { ledgerReset, stopwatchText, ZONES } from "../../shared/time.ts";
-import { now, saveSettings, settings } from "../store.ts";
+import { now, saveSettings, settings, state } from "../store.ts";
 import { day, Out, Panel } from "../ui/bits.tsx";
-import { GoldRushLine, Loadout } from "../ui/flyouts.tsx";
+import { GoldRushLine, Grades, Loadout } from "../ui/flyouts.tsx";
 
 const Source = ({ href }: { href: string }) => (
   <p class="source">
     <Out class="link" href={href}>
       Sea of Thieves Wiki
     </Out>
-    , Checked {day(`${CHECKED}T12:00`)}
+    , checked {day(`${CHECKED}T12:00`)}
   </p>
 );
 
-export const ZonePicker = () => (
-  <select class="fld pickone" aria-label="Gold Rush Time Zone" value={settings.value!.goldRushZone} onChange={(e) => saveSettings({ goldRushZone: e.currentTarget.value })}>
-    {ZONES.map((z) => (
-      <option value={z.value}>{z.label}</option>
-    ))}
-  </select>
-);
+/** With TZ set on the server there is nothing to pick. */
+export const ZonePicker = () =>
+  state.value!.zone ? (
+    <span class="mut" title="Set with TZ on the server">
+      {state.value!.zone.replace(/_/g, " ")}
+    </span>
+  ) : (
+    <select class="fld pickone" aria-label="Gold Rush time zone" value={settings.value!.goldRushZone} onChange={(e) => saveSettings({ goldRushZone: e.currentTarget.value })}>
+      {ZONES.map((z) => (
+        <option value={z.value}>{z.label}</option>
+      ))}
+    </select>
+  );
 
 export function Handbook() {
   return (
@@ -27,13 +33,13 @@ export function Handbook() {
       <h1>Handbook</h1>
       <div class="book">
         <Panel title="Tall Tale Fast Travel">
-          <p class="mut">Vote on a Tall Tale at Your Ship's Quest Table and Choose Dive to Location. Your Ship Surfaces Near Where the Tale Starts.</p>
+          <p class="mut">Vote on a Tall Tale at your ship's quest table and choose Dive to Location. Your ship surfaces near where the tale starts.</p>
           <table>
             <thead>
               <tr>
                 <th>Region</th>
                 <th>Tall Tale</th>
-                <th>You Surface Near</th>
+                <th>You surface near</th>
               </tr>
             </thead>
             <tbody>
@@ -73,15 +79,10 @@ export function Handbook() {
           <Source href={GOLD_RUSH.source} />
         </Panel>
         <Panel title="Emissary Value">
-          <div class="grades num">
-            {EMISSARY.map((v, k) => (
-              <span>
-                <small>Grade {k + 1}</small>
-                {v}x
-              </span>
-            ))}
-          </div>
-          <p class="mut">{ledgerReset(new Date(now.value)).text}. Your Place in a Company's Ledger When the Month Ends Decides the Reward.</p>
+          <Grades />
+          <p class="mut">
+            Ledgers close <b class="chip">{ledgerReset(new Date(now.value)).when}</b>. Your place in a company's ledger when the month ends decides the reward.
+          </p>
           <Source href={EMISSARY_SOURCE} />
         </Panel>
         <Panel title="Random Weapons">

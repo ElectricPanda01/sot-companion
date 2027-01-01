@@ -9,6 +9,7 @@ services:
       - "${APP_PORT:-5070}:5070"
     environment:
       APP_TOKEN: "${APP_TOKEN:?Set APP_TOKEN to a long random password}"
+      TZ: "${TZ:-}" # such as America/Los_Angeles; empty lets you pick it in Settings
       CALENDAR_ID: "${CALENDAR_ID:-}"
       CALENDAR_KEY: "${CALENDAR_KEY:-}"
     volumes:

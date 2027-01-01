@@ -5,13 +5,14 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 export const ZONES: { value: string; label: string; zone?: string }[] = [
-  { value: "local", label: "My Time Zone" },
+  { value: "local", label: "My time zone" },
   { value: "utc", label: "UTC", zone: "UTC" },
   { value: "gmt", label: "UK", zone: "Europe/London" },
   { value: "est", label: "US Eastern", zone: "America/New_York" },
   { value: "pst", label: "US Pacific", zone: "America/Los_Angeles" },
 ];
-export const zoneOf = (value: string) => ZONES.find((z) => z.value === value)?.zone;
+/** Also takes a time zone name as it is, such as the one set with TZ on the server. */
+export const zoneOf = (value: string) => (ZONES.find((z) => z.value === value) ?? { zone: value }).zone;
 
 export const clockTime = (t: number | string | Date, zoneValue = "local") => {
   const zone = zoneOf(zoneValue);
@@ -77,18 +78,18 @@ export const duration = (minutes: number) => {
 };
 
 export function ago(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return "Never";
+  if (!iso) return "never";
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (s < 60) return "Just Now";
-  if (s < 3600) return `${Math.floor(s / 60)} Min Ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h Ago`;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   const d = Math.floor(s / 86400);
-  return d === 1 ? "Yesterday" : `${d} Days Ago`;
+  return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
 /** Ledgers close at the end of the month. Rare doesn't publish the hour, so only days are shown. */
 export function ledgerReset(now: Date) {
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const days = Math.round((last.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
-  return { days, text: days === 0 ? "Ledgers Close Today" : days === 1 ? "Ledgers Close Tomorrow" : `Ledgers Close in ${days} Days` };
+  return { days, when: days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days` };
 }

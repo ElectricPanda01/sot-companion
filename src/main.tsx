@@ -71,7 +71,7 @@ function App() {
   if (!state.value)
     return (
       <div class="alone">
-        <p class="mut">{offline.value ? "The Server Can't Be Reached. Trying Again." : "Loading"}</p>
+        <p class="mut">{offline.value ? "The server can't be reached. Trying again." : "Loading"}</p>
       </div>
     );
   if (receiving) return <Receive />;
