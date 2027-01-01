@@ -1,0 +1,175 @@
+/** The whole server, on an empty database in a temporary folder. Nothing here uses the network. */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { pirate } from "./pirate.ts";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sot-api-"));
+Object.assign(process.env, { DATA_DIR: dir, DB_FILE: path.join(dir, "test.db"), APP_TOKEN: "", OLD_DATA_DIR: "" });
+const { app } = await import("../server/app.ts");
+const { db } = await import("../server/db.ts");
+after(() => {
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const call = async (method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const res = await app.request(`/api${url}`, { method, headers: { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: (await res.json().catch(() => null)) as any, headers: res.headers };
+};
+const state = async () => (await call("GET", "/state")).body;
+
+test("starts empty and refuses an unusable export", async () => {
+  const s = await state();
+  assert.equal(s.profile, null);
+  assert.equal(s.settings.setupDone, false);
+  assert.equal(s.settings.quickAccess, true);
+  assert.equal((await call("POST", "/import", { v: 2 })).status, 400);
+  assert.equal((await state()).profile, null);
+});
+
+test("imports a profile and serves its commendations", async () => {
+  assert.equal((await call("POST", "/import?source=Test", pirate())).status, 200);
+  const s = await state();
+  assert.equal(s.profile.name, "Test Pirate");
+  assert.deepEqual(s.totals, { done: 1, total: 4 });
+  const items = await call("GET", "/items");
+  assert.equal(items.body.length, 5);
+  const again = await app.request("/api/items", { headers: { "If-None-Match": items.headers.get("etag")! } });
+  assert.equal(again.status, 304);
+  assert.equal((await call("GET", "/items/hoarderoftests")).body.name, "Hoarder of Tests");
+  assert.equal((await call("GET", "/items/nothing")).status, 404);
+});
+
+test("a section missing from a later sync keeps its last copy", async () => {
+  const { achievements: _gone, ...rest } = pirate(1500);
+  await call("POST", "/import", rest);
+  const s = await state();
+  assert.equal(s.profile.gold, 1500);
+  assert.equal((await call("GET", "/items")).body.length, 5);
+});
+
+test("a session measures what changed between syncs", async () => {
+  assert.equal((await call("POST", "/sessions")).status, 200);
+  assert.equal((await call("POST", "/sessions")).status, 400, "only one at a time");
+  const next: any = pirate(4000);
+  next.reputation.HuntersCall.Level = 183;
+  next.reputation.HuntersCall.Emblems[0].Completed = true;
+  await call("POST", "/import", next);
+  const live = (await state()).session;
+  assert.equal(live.gold, 2500);
+  assert.deepEqual(live.levels, [{ company: "hunters-call", gained: 3, level: 183 }]);
+  assert.deepEqual(live.unlocks.map((u: any) => u.name), ["One Off"]);
+
+  await call("PATCH", `/sessions/${live.id}`, { notes: "Good wind" });
+  await call("POST", `/sessions/${live.id}/end`);
+  await call("POST", "/import", pirate(9999));
+  const [done] = (await call("GET", "/sessions")).body;
+  assert.equal(done.gold, 2500, "later syncs don't change a finished session");
+  assert.equal(done.notes, "Good wind");
+  assert.equal((await state()).session, null);
+});
+
+test("session times can be fixed and restored, but not made impossible", async () => {
+  const [s] = (await call("GET", "/sessions")).body;
+  const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  assert.equal((await call("PATCH", `/sessions/${s.id}`, { startedAt: at(2), endedAt: at(3) })).status, 400);
+  assert.equal((await call("PATCH", `/sessions/${s.id}`, { endedAt: at(-5) })).status, 400);
+  await call("PATCH", `/sessions/${s.id}`, { startedAt: at(5), endedAt: at(2) });
+  let [now] = (await call("GET", "/sessions")).body;
+  assert.ok(Math.abs(now.minutes - 180) < 0.1 && now.edited);
+  await call("PATCH", `/sessions/${s.id}`, { undoTimes: true });
+  [now] = (await call("GET", "/sessions")).body;
+  assert.equal(now.startedAt, s.startedAt);
+  assert.equal(now.edited, false);
+});
+
+test("media is stored, served and removed with its session", async () => {
+  const [s] = (await call("GET", "/sessions")).body;
+  const put = (type: string) => app.request(`/api/sessions/${s.id}/media`, { method: "PUT", headers: { "Content-Type": type }, body: new Uint8Array([1, 2, 3]), duplex: "half" } as RequestInit);
+  assert.equal((await put("text/html")).status, 415);
+  assert.equal((await put("image/png")).status, 200);
+  const [{ media }] = (await call("GET", "/sessions")).body;
+  const file = path.join(dir, "media", path.basename(media[0].url));
+  assert.ok(fs.existsSync(file));
+  await call("DELETE", `/sessions/${s.id}`);
+  assert.ok(!fs.existsSync(file));
+  assert.deepEqual((await call("GET", "/sessions")).body, []);
+});
+
+test("desktop and phone layouts are saved separately", async () => {
+  const before = (await state()).settings.layout;
+  const phone = [...before.phone].reverse();
+  await call("PATCH", "/settings", { layout: { phone } });
+  let now = (await state()).settings.layout;
+  assert.deepEqual(now.phone, phone);
+  assert.deepEqual(now.desktop, before.desktop);
+  const desktop = before.desktop.map((b: any) => (b.id === "notes" ? { ...b, hidden: true } : b));
+  await call("PATCH", "/settings", { layout: { desktop } });
+  now = (await state()).settings.layout;
+  assert.equal(now.desktop.find((b: any) => b.id === "notes").hidden, true);
+  assert.deepEqual(now.phone, phone);
+});
+
+test("settings ignore unknown or silly values", async () => {
+  const s = (await call("PATCH", "/settings", { theme: "nope", syncMinutes: 99999, goldRushZone: "mars", setupDone: "yes", evil: 1 })).body;
+  assert.equal(s.theme, "dusk");
+  assert.equal(s.syncMinutes, 1440);
+  assert.equal(s.goldRushZone, "local");
+  assert.equal(s.setupDone, false);
+  assert.ok(!("evil" in s));
+  assert.equal((await call("PATCH", "/settings", { theme: "day", quickAccess: false })).body.theme, "day");
+});
+
+test("goals, notes, pins and event times", async () => {
+  assert.equal((await call("POST", "/goals", { text: "  " })).status, 400);
+  await call("POST", "/goals", { text: "Sell a Chest" });
+  const [goal] = (await state()).goals;
+  await call("PATCH", `/goals/${goal.id}`, { done: true });
+  assert.equal((await state()).goals[0].done, true);
+  await call("DELETE", "/goals/done");
+  assert.deepEqual((await state()).goals, []);
+
+  await call("PUT", "/notes", { text: "Remember" });
+  assert.equal((await state()).notes, "Remember");
+
+  await call("PUT", "/pins/hoarderoftests");
+  await call("PUT", "/pins/hoarderoftests");
+  assert.deepEqual((await state()).pins.map((p: any) => p.id), ["hoarderoftests"]);
+  await call("DELETE", "/pins/hoarderoftests");
+  assert.deepEqual((await state()).pins, []);
+
+  assert.equal((await call("POST", "/logs", { event: "Fort", seconds: 0 })).status, 400);
+  await call("POST", "/logs", { event: "Fort", seconds: 90, crew: 9 });
+  const [log] = (await call("GET", "/logs")).body;
+  assert.deepEqual([log.seconds, log.crew], [90, 4]);
+  await call("DELETE", `/logs/${log.id}`);
+  assert.deepEqual((await call("GET", "/logs")).body, []);
+});
+
+test("another website can't change anything", async () => {
+  assert.equal((await call("PUT", "/notes", { text: "Hacked" }, { Origin: "https://evil.example", Host: "localhost:5070" })).status, 403);
+  assert.equal((await state()).notes, "Remember");
+});
+
+test("the sync helper gets its settings and one sync request", async () => {
+  assert.equal((await call("POST", "/helper/sync")).status, 409, "not connected yet");
+  const beat = () => call("POST", "/helper/heartbeat", { state: "idle", message: "" });
+  assert.equal((await beat()).body.syncNow, false);
+  assert.equal((await state()).helper.connected, true);
+  await call("POST", "/helper/sync");
+  assert.equal((await beat()).body.syncNow, true);
+  assert.equal((await beat()).body.syncNow, false);
+});
+
+test("the backup is a complete database", async () => {
+  const res = await app.request("/api/backup");
+  const file = path.join(dir, "copy.db");
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  const { DatabaseSync } = await import("node:sqlite");
+  const copy = new DatabaseSync(file, { readOnly: true });
+  assert.equal((copy.prepare("SELECT count(*) n FROM items").get() as any).n, 5);
+  copy.close();
+});

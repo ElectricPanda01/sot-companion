@@ -1,17 +1,23 @@
 services:
-  sot-companion:
+  companion:
     build: .
+    image: sot-companion:3
     container_name: sot-companion
     restart: unless-stopped
+    init: true
     ports:
       - "5070:5070"
-    volumes:
-      - /volume1/docker/sot-companion/data:/app/data
+    env_file: .env
     environment:
-      - NODE_ENV=production
-      - TZ=America/Los_Angeles
-      - HOST=0.0.0.0
-      - PORT=5070
-      # Strongly recommended on a NAS: without it, anyone on your network can change your data.
-      # Uncomment and set any long random string; the app asks for it once per browser.
-      # - APP_TOKEN=your-long-random-string
+      HOST: 0.0.0.0
+      PORT: 5070
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      # First start only: brings in everything from the old app. Nothing in it is changed.
+      # Also set OLD_DATA_DIR=/old in .env.
+      # - /volume1/docker/sot-companion-old/data:/old:ro
+    # Synology and other NAS systems: use the owner of the data folder. Find it with: id your-user
+    # user: "1026:100"
+    security_opt:
+      - no-new-privileges:true

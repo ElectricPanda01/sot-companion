@@ -1,9 +1,10 @@
 node_modules
 dist
 data
-.git
-.gitignore
-.claude
-*.md
-.DS_Store
+design
+agent
 .env
+.git
+*.md
+!public/emblems/SOURCES.md
+*.log

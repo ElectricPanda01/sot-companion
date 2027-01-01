@@ -1,0 +1,134 @@
+/* Colour, type and spacing. Themes only swap the colours in this file. */
+:root {
+  color-scheme: dark;
+  --sea: #1a2c36;
+  --shoal: #223843;
+  --deep: #14232b;
+  --contour: #3c5763;
+  --ink: #f0f1e6;
+  --ink-2: #b3c3c6;
+  --buff: #e6ca8b;
+  --on-buff: #1d2520;
+  --live: #ff8cc6;
+  --gold: #f4d03f;
+  --good: #7fd6a0;
+  --bad: #ff9a86;
+  /* Hairlines, event bars, shadow and the veil behind dialogs. */
+  --line: color-mix(in oklab, var(--contour) 58%, var(--sea));
+  --band: color-mix(in oklab, var(--contour) 78%, var(--sea));
+  --band-2: color-mix(in oklab, var(--contour) 42%, var(--sea));
+  --shade: #0a1419b0;
+  --veil: #0e1b22d9;
+
+  --c-gold-hoarders: #efe93e;
+  --c-order-of-souls: #cf6a9e;
+  --c-merchant-alliance: #2fabc8;
+  --c-reapers-bones: #e0564a;
+  --c-athenas-fortune: #6aeda8;
+  --c-hunters-call: #8fb0b5;
+  --c-guardians-of-fortune: #57d08b;
+  --c-servants-of-the-flame: #e08f58;
+  --c-adventures-at-sea: #c69b6c;
+  --c-tall-tales: #c9a04f;
+  --c-general: #9fb3b8;
+  --c-creator-crew: #9fb3b8;
+
+  --sans: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  /* Only for company levels and distinctions. */
+  --rank: "Skranji", var(--sans);
+}
+
+:root[data-theme="obsidian"] {
+  --sea: #17181b;
+  --shoal: #222428;
+  --deep: #101113;
+  --contour: #4a4d54;
+  --ink: #f2f3f4;
+  --ink-2: #b4b8bf;
+  --buff: #d9dce1;
+  --on-buff: #17181b;
+  --shade: #000000b0;
+  --veil: #08090ae0;
+}
+
+:root[data-theme="reaper"] {
+  --sea: #271a1c;
+  --shoal: #352427;
+  --deep: #1c1214;
+  --contour: #68474c;
+  --ink: #f5ebe6;
+  --ink-2: #cdb4b1;
+  --buff: #f0a493;
+  --on-buff: #2b1512;
+  --shade: #0f0708b0;
+  --veil: #140b0ce0;
+}
+
+:root[data-theme="athena"] {
+  --sea: #12302c;
+  --shoal: #1a3e39;
+  --deep: #0c2421;
+  --contour: #3a675f;
+  --ink: #ecf5ee;
+  --ink-2: #aecbc2;
+  --buff: #8fe8c0;
+  --on-buff: #0d2620;
+  --shade: #051412b0;
+  --veil: #071a17e0;
+}
+
+:root[data-theme="ashen"] {
+  --sea: #2b2622;
+  --shoal: #39322d;
+  --deep: #1f1b18;
+  --contour: #645850;
+  --ink: #f6efe6;
+  --ink-2: #cabdb0;
+  --buff: #f2b26b;
+  --on-buff: #2a1c0e;
+  --shade: #100d0ab0;
+  --veil: #151210e0;
+}
+
+:root[data-theme="ocean"] {
+  --sea: #10254a;
+  --shoal: #19325e;
+  --deep: #0b1b38;
+  --contour: #3c5a90;
+  --ink: #eef4fb;
+  --ink-2: #b0c3de;
+  --buff: #8fd0ff;
+  --on-buff: #0a1c38;
+  --shade: #040c1cb0;
+  --veil: #07122ae0;
+}
+
+:root[data-theme="day"] {
+  color-scheme: light;
+  --sea: #e9ecdf;
+  --shoal: #dbe1d3;
+  --deep: #f7f8f0;
+  --contour: #9fb0ab;
+  --ink: #1b2b32;
+  --ink-2: #4a5e64;
+  --buff: #7a4b12;
+  --on-buff: #fbf7ea;
+  --live: #b81769;
+  --gold: #d9a400;
+  --good: #1d6b40;
+  --bad: #a8301c;
+  --shade: #26363d55;
+  --veil: #2b3b4299;
+  --c-gold-hoarders: #a08a00;
+  --c-order-of-souls: #a13f72;
+  --c-merchant-alliance: #0f7a93;
+  --c-reapers-bones: #b22517;
+  --c-athenas-fortune: #178a57;
+  --c-hunters-call: #4c7279;
+  --c-guardians-of-fortune: #1f8a52;
+  --c-servants-of-the-flame: #ad5a22;
+  --c-adventures-at-sea: #8a5f30;
+  --c-tall-tales: #80601f;
+  --c-general: #5a7178;
+  --c-creator-crew: #5a7178;
+}

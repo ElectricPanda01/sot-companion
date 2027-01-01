@@ -1,9 +1,7 @@
 node_modules/
 dist/
-# User data, caches and the Puppeteer browser profile (contains login cookies) — never commit.
 data/
 .env
-.DS_Store
-*.tmp
-# Machine-specific Claude Code permissions
-.claude/settings.local.json
+*.log
+design/
+agent/profile/

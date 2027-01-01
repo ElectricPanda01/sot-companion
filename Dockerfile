@@ -1,28 +1,18 @@
-# --- Build stage: full toolchain (dev dependencies) to build the client and bundle the server ---
-FROM node:20-bookworm-slim AS build
+FROM node:24-alpine AS build
 WORKDIR /app
-# Auto-Sync's headless browser isn't used in this image (use the Sync Bookmarklet instead), so
-# skip Puppeteer's Chromium download to keep the build small and fast.
-ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-fund --no-audit
 COPY . .
-RUN npm run build && npm prune --omit=dev
+RUN npm run typecheck && npm test && npm run build
 
-# --- Runtime stage: production dependencies + built output only ---
-FROM node:20-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates dumb-init \
-    && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production \
-    PUPPETEER_SKIP_DOWNLOAD=true \
-    HOST=0.0.0.0 \
-    PORT=5070
+# The build is self-contained, so the final image holds only Node and the app.
+FROM node:24-alpine
 WORKDIR /app
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=5070 DATA_DIR=/app/data
 COPY --from=build /app/dist ./dist
-
+RUN mkdir data && chown node:node data
+USER node
 EXPOSE 5070
-VOLUME ["/app/data"]
-ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "dist/server.cjs"]
+VOLUME /app/data
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s CMD wget -qO- http://127.0.0.1:5070/api/health || exit 1
+CMD ["node", "dist/server.mjs"]

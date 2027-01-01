@@ -1,0 +1,9 @@
+{
+  "name": "sot-companion-sync-helper",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node sync.mjs", "check": "node sync.mjs --check" },
+  "dependencies": { "puppeteer-core": "^24.0.0" }
+}
