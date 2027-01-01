@@ -3,7 +3,7 @@ import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { ago } from "../../shared/time.ts";
 import { buildBookmarklet, GAME, PROFILE_URL } from "../bookmarklet.ts";
-import { act, api, copyText, loadState, now, saveSettings, say, settings, state } from "../store.ts";
+import { api, copyText, loadState, now, requestSync, saveSettings, say, settings, state } from "../store.ts";
 import { n, Out, Switch } from "../ui/bits.tsx";
 import { Icon } from "../ui/icons.tsx";
 
@@ -66,7 +66,7 @@ function Paste({ onDone }: { onDone?: () => void }) {
 function Helper() {
   const h = state.value!.helper;
   const s = settings.value!;
-  const STATES: Record<string, string> = { idle: "Waiting for the Next Sync", syncing: "Syncing Now", "sign-in": "Waiting for You to Sign In", paused: "Paused", error: "Needs Attention" };
+  const STATES: Record<string, string> = { idle: "Waiting for the Next Sync", syncing: "Syncing Now", "sign-in": "Sign In Needed", paused: "Paused", error: "Needs Attention" };
   return (
     <>
       <p>
@@ -74,7 +74,33 @@ function Helper() {
         {h.connected && h.message && <span class="mut"> {h.message}</span>}
         {!h.connected && h.lastSeen && <span class="mut"> Last Seen {ago(h.lastSeen, now.value)}</span>}
       </p>
-      {!h.connected && <p class="mut">A Small Program on Your Gaming PC Can Sync for You While You Play. The Steps Are in agent/README.md in the App's Folder.</p>}
+      {!h.connected && (
+        <>
+          <p class="mut">An Extension for Edge or Chrome Syncs for You While Your Browser Is Open. It Uses the Sign-In You Already Have on the Game's Site.</p>
+          <ol>
+            <li>
+              <span>
+                Open <code>edge://extensions</code> or <code>chrome://extensions</code> and Turn On Developer Mode.
+              </span>
+            </li>
+            <li>
+              <span>
+                Choose Load Unpacked and Pick the <code>extension</code> Folder from the App's Files.
+              </span>
+            </li>
+            <li>
+              <span>
+                Connect It to <code>{location.origin}</code> with Your Access Token.
+              </span>
+            </li>
+          </ol>
+        </>
+      )}
+      {h.connected && h.state === "sign-in" && (
+        <div class="btns">
+          <Out href={PROFILE_URL}>Sign In on the Game's Site</Out>
+        </div>
+      )}
       {(h.connected || h.lastSeen) && (
         <>
           <Switch label="Sync Automatically" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
@@ -87,7 +113,7 @@ function Helper() {
                 ))}
               </select>
             </label>
-            <button class="btn" disabled={!h.connected} onClick={() => act(api("POST", "/helper/sync"), "Sync Requested")}>
+            <button class="btn" disabled={!h.connected} onClick={() => requestSync()}>
               Sync Now
             </button>
           </div>

@@ -152,6 +152,19 @@ test("goals, notes, pins and event times", async () => {
 test("another website can't change anything", async () => {
   assert.equal((await call("PUT", "/notes", { text: "Hacked" }, { Origin: "https://evil.example", Host: "localhost:5070" })).status, 403);
   assert.equal((await state()).notes, "Remember");
+  // The extension's header needs permission from this server in a web page, and none is given.
+  const ask = await app.request("/api/notes", { method: "OPTIONS", headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "x-app-token" } });
+  assert.equal(ask.headers.get("access-control-allow-origin"), null);
+  assert.equal(ask.headers.get("access-control-allow-headers"), null);
+});
+
+test("the extension can sync, even without the pirate's name", async () => {
+  const { gamertag: _name, ...rest } = pirate(6000);
+  const from = { Origin: "chrome-extension://abcdefghijklmnop", Host: "localhost:5070" };
+  assert.equal((await call("POST", "/import", rest, from)).status, 403);
+  assert.equal((await call("POST", "/import?source=Extension", rest, { ...from, "X-App-Token": "none" })).status, 200);
+  const { profile } = await state();
+  assert.deepEqual([profile.name, profile.gold], ["Test Pirate", 6000]);
 });
 
 test("the sync helper gets its settings and one sync request", async () => {

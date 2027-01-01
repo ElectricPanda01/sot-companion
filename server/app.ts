@@ -80,9 +80,11 @@ app.use(async (c, next) => {
 });
 
 // Browsers send Origin with every write, so a page on another site can't change anything here.
+// The sync extension has its own origin and marks itself with X-App-Token. A web page can't do the same:
+// a custom header needs this server's permission first, and it never gives it.
 app.use("/api/*", async (c, next) => {
   const origin = c.req.header("origin");
-  if (c.req.method !== "GET" && origin) {
+  if (c.req.method !== "GET" && origin && !c.req.header("x-app-token")) {
     const host = URL.canParse(origin) ? new URL(origin).host : "";
     if (host !== c.req.header("host") && host !== c.req.header("x-forwarded-host")) return c.json({ error: "Blocked: this request came from another site." }, 403);
   }
@@ -269,7 +271,7 @@ app.post("/api/helper/heartbeat", async (c) => {
   return c.json(heartbeat(String(h.state ?? ""), String(h.message ?? "")));
 });
 app.post("/api/helper/sync", (c) => {
-  if (!helperStatus().connected) throw new HTTPException(409, { message: "The sync helper isn't connected." });
+  if (!helperStatus().connected) throw new HTTPException(409, { message: "Automatic sync isn't connected." });
   requestSync();
   return ok(c);
 });

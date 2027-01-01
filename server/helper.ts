@@ -1,9 +1,10 @@
-/** The optional sync helper runs on a computer with a browser and reports in here. State is in memory only. */
+/** The browser extension, or the optional helper program, reports in here. State is in memory only. */
 import type { HelperStatus } from "../shared/types.ts";
 import { publish } from "./bus.ts";
 import { readSettings } from "./settings.ts";
 
-const SILENT_AFTER = 45_000;
+/** The extension checks in every 30 seconds, and browsers may run that late. */
+const SILENT_AFTER = 80_000;
 let last: { state: string; message: string; at: number } | null = null;
 let syncRequested = false;
 

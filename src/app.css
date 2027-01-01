@@ -43,6 +43,7 @@ a.link.foot { display: inline-block; }
 .fld { width: 100%; background: var(--deep); border: 1px solid var(--contour); padding: 8px 12px; border-radius: 2px; }
 textarea.fld { display: block; resize: vertical; }
 .fld.code { font-size: 13px; }
+code { font: inherit; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .fld.pickone { width: auto; padding-right: 8px; }
 select option, select optgroup { background: var(--deep); color: var(--ink); }
 .panel .fld, .fly .fld, .sheet .fld { background: var(--sea); }

@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { ago, stopwatchText } from "../../shared/time.ts";
 import { SyncPanel } from "../pages/sync.tsx";
-import { act, api, editing, fly, now, offline, phone, railOpen, route, settings, state, syncDialog } from "../store.ts";
+import { editing, fly, now, offline, phone, railOpen, requestSync, route, settings, state, syncDialog } from "../store.ts";
 import { panCount, watch } from "../timers.ts";
 import { Dialog, n, signed } from "./bits.tsx";
 import { FLYOUTS } from "./flyouts.tsx";
@@ -146,7 +146,7 @@ function Header() {
   const p = state.value?.profile;
   const helper = state.value?.helper;
   const busy = helper?.connected && helper.state === "syncing";
-  const onSync = () => (helper?.connected ? act(api("POST", "/helper/sync"), "Sync Requested") : (syncDialog.value = true));
+  const onSync = () => (helper?.connected ? requestSync() : (syncDialog.value = true));
   const label = offline.value ? "Offline" : busy ? "Syncing" : p ? `Synced ${ago(p.syncedAt, now.value)}` : "Not Synced Yet";
   return (
     <header class="top">

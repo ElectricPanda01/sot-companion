@@ -26,7 +26,7 @@ You need Docker with Compose. On Synology that is Container Manager.
 
 **Moving from your PC:** stop the app there and copy what is in its `data` folder into the NAS data folder before the first start.
 
-**Changing the port later:** set up the sync bookmark or helper again, because both remember the address.
+**Changing the port later:** set up the sync bookmark, extension or helper again, because they remember the address.
 
 **Update:** replace the files, keep `.env`, and run the same command again.
 
@@ -38,10 +38,11 @@ Install [Node.js](https://nodejs.org) 24 or newer and double-click `start.cmd`. 
 
 ## Sync Your Pirate
 
-Settings, Sync has three ways:
+Under Settings, Sync:
 
 - **Bookmark:** one click on your Sea of Thieves profile page. Works with a NAS and needs nothing installed.
-- **Sync helper:** syncs by itself while you play. See [agent/README.md](agent/README.md).
+- **Browser extension:** syncs by itself while Edge or Chrome is open on your PC. See [extension/README.md](extension/README.md).
+- **Sync helper:** the same without an open browser, as a small program with its own sign-in. See [agent/README.md](agent/README.md).
 - **By hand:** paste or upload a profile export.
 
 Session totals come from comparing syncs, so sync before you start and before you end a session.

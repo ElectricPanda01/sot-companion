@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Connect Your Companion</title>
+  <link rel="icon" href="icons/32.png" />
+  <link rel="stylesheet" href="style.css" />
+  <body class="page">
+    <div class="head">
+      <img src="icons/128.png" width="52" height="52" alt="" />
+      <h1>Connect Your Companion</h1>
+    </div>
+    <form>
+      <label>
+        Address
+        <small>What You Type to Open It, Such as http://your-nas:5070</small>
+        <input id="server" autocomplete="off" spellcheck="false" required />
+      </label>
+      <label>
+        Access Token
+        <small>The APP_TOKEN from Your Server's .env. Leave It Empty If You Didn't Set One.</small>
+        <input id="token" type="password" autocomplete="off" />
+      </label>
+      <p id="status" role="status"></p>
+      <div class="btns">
+        <button class="p" id="connect">Connect</button>
+        <button type="button" id="signin" hidden>Sign In on the Game's Site</button>
+        <button type="button" id="disconnect" hidden>Disconnect</button>
+      </div>
+    </form>
+    <p class="mut">Your Browser Asks Once to Allow This Address. Your Xbox Sign-In Stays in This Browser, and Only Your Game Progress Is Sent.</p>
+    <script src="connect.js"></script>
+  </body>
+</html>

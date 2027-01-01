@@ -96,6 +96,13 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
 }
 
 /** Runs an action, shows what went wrong if it fails, and reports whether it worked. */
+/** Asks the sync extension or helper for a sync. The extension, if it's in this browser, checks in right away. */
+export const requestSync = () =>
+  act(
+    api("POST", "/helper/sync").then(() => postMessage({ type: "sot-check-in" }, location.origin)),
+    "Sync Requested",
+  );
+
 export async function act(work: Promise<unknown>, done?: string): Promise<boolean> {
   try {
     await work;

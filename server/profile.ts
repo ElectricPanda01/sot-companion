@@ -27,6 +27,8 @@ export async function importProfile(payload: unknown, source: string, syncedAt =
 
   let raw = unwrap(payload);
   const previous = storedRaw();
+  // The pirate's name is only on the profile page, so a sync in the background may not have it.
+  if (!raw.gamertag && previous?.gamertag) raw = { ...raw, gamertag: previous.gamertag };
   const samePirate = previous && previous.gamertag === raw.gamertag;
   if (samePirate) {
     // A section that failed to download keeps its last good copy.
