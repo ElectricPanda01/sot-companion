@@ -12,7 +12,7 @@ import { Sessions } from "./pages/sessions.tsx";
 import { Settings, Setup } from "./pages/settings.tsx";
 import { Login, Receive } from "./pages/sync.tsx";
 import { Timers } from "./pages/timers.tsx";
-import { connect, needsLogin, offline, question, route, settings, state, toast } from "./store.ts";
+import { connect, needsLogin, offline, question, phone, route, settings, state, toast } from "./store.ts";
 import { Dialog } from "./ui/bits.tsx";
 import { PAGES, Shell } from "./ui/shell.tsx";
 
@@ -52,9 +52,10 @@ function App() {
   const theme = settings.value?.theme;
   useEffect(() => {
     if (theme) document.documentElement.dataset.theme = theme;
-    const sea = getComputedStyle(document.documentElement).getPropertyValue("--sea").trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", sea);
-  }, [theme]);
+    // The colour behind a phone's status bar: that of the header.
+    const bar = getComputedStyle(document.documentElement).getPropertyValue(phone.value ? "--deep" : "--sea").trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);
+  }, [theme, phone.value]);
   const page = route.value.page in VIEWS ? (route.value.page as keyof typeof VIEWS) : "dashboard";
   useEffect(() => void (document.title = receiving ? "Sync Your Pirate" : `${PAGES[page]}, Sea of Thieves Companion`), [page]);
 

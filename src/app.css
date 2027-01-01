@@ -91,7 +91,7 @@ select option, select optgroup { background: var(--deep); color: var(--ink); }
 .app:not(.wide) .rail span { display: none; }
 .wide .rail .ver { text-align: left; padding-left: 13px; }
 
-.top { position: sticky; top: 0; z-index: 6; padding: 14px 0 12px; background: var(--sea); }
+.top { position: sticky; top: 0; z-index: 6; margin-bottom: 8px; padding: 14px 0 12px; background: var(--sea); }
 .bar1 { display: flex; align-items: center; gap: 24px; }
 .bar1 > * { flex: none; }
 .who { flex: 0 1 auto; min-width: 90px; }
@@ -515,7 +515,9 @@ dialog::backdrop { background: var(--veil); }
   .app, .app.wide { padding-left: 0; }
   .main { max-width: none; padding: 0 16px 150px; }
   h1 { font-size: 25px; margin: 10px 0 12px; }
-  .top { padding: 12px 0; }
+  html { scroll-padding-top: 130px; }
+  /* Edge to edge and dark like the tab bar, so the page clearly scrolls underneath. */
+  .top { margin: 0 -16px 20px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--deep); border-bottom: 1px solid var(--contour); box-shadow: 0 6px 18px var(--shade); }
   .bar1 { flex-wrap: wrap; gap: 8px 12px; }
   .who { flex: 1; }
   .purse { order: 3; flex: 1; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
