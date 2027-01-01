@@ -6,19 +6,29 @@ Tracks your pirate: trading companies, commendations, sessions, events, cooking 
 
 You need Docker with Compose. On Synology that is Container Manager.
 
-1. Copy this folder to the NAS, for example to `/volume1/docker/sot-companion`.
-2. Copy `.env.example` to `.env` and fill it in. `APP_TOKEN` is required: without it, anyone on your network could read and change your data, so the app won't start.
-3. To keep everything from the old app, pick one:
-   - **From your PC:** if you already ran this version there, stop it and copy its `data` folder here.
-   - **From the old container:** uncomment the `/old` line in `docker-compose.yml`, point it at the old `data` folder, and set `OLD_DATA_DIR=/old` in `.env`. It is read once, on the first start, and never changed.
-4. In that folder, run `docker compose up -d --build`.
-5. Open `http://your-nas:5070` and enter the token once.
+1. Copy this folder to the NAS, for example to `/volume1/docker/sot-companion-app`.
+2. Create the data folder, or pick the old app's `data` folder to keep everything in it. What the old app saved there is read once, on the first start, and never changed.
+3. Put your settings in a file named `.env` next to `docker-compose.yml`, or change the values in `docker-compose.yml` itself:
 
-**Another port:** set `APP_PORT` in `.env`, for example `APP_PORT=8090`, and run the command in step 4 again. Then open `http://your-nas:8090`. If you use the sync bookmark or helper, set them up again with the new address.
+   | Setting | Suggested value | What it is |
+   | --- | --- | --- |
+   | `APP_TOKEN` | none, required | A long random password. Each browser asks for it once. |
+   | `DATA_DIR` | `/volume1/docker/sot-companion/data` | The data folder on the NAS |
+   | `APP_PORT` | `5070` | The port you open in the browser |
+   | `PUID`, `PGID` | `1026`, `100` | The user and group that own the data folder. These are usual for the first user on a Synology. |
+   | `CALENDAR_ID`, `CALENDAR_KEY` | empty | For the event calendar, see below |
 
-If the log says the data folder can't be written to, uncomment `user:` in `docker-compose.yml` and set it to the folder's owner.
+4. Stop the old app's container if it is running.
+5. In this folder, run `docker compose up -d --build`. In Container Manager, create a project from this folder instead.
+6. Open `http://your-nas:5070` and enter the token.
 
-**Update:** replace the files, keep `.env` and `data`, and run the same command again.
+**If it doesn't start:** the container's log says what is missing. If the data folder can't be written to, it names the `PUID` and `PGID` to use.
+
+**Moving from your PC:** stop the app there and copy what is in its `data` folder into the NAS data folder before the first start.
+
+**Changing the port later:** set up the sync bookmark or helper again, because both remember the address.
+
+**Update:** replace the files, keep `.env`, and run the same command again.
 
 **HTTPS:** optional. Point your NAS's reverse proxy at that port. HTTPS also lets phones install the app to the home screen.
 

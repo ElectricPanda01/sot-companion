@@ -17,7 +17,7 @@ if (isNewDatabase && OLD_DATA_DIR) {
   try {
     log("import", `old data imported: ${JSON.stringify(await importOldData(OLD_DATA_DIR))}`);
   } catch (e) {
-    log("import", `old data not imported: ${errorText(e)}`);
+    log("import", `nothing brought in: ${errorText(e)}`);
   }
 }
 

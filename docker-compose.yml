@@ -1,25 +1,15 @@
+# Each setting reads ${NAME:-suggested value}. Change the values here, or set the names in .env.
 services:
-  companion:
+  sot-companion:
     build: .
-    image: sot-companion:3
     container_name: sot-companion
     restart: unless-stopped
-    init: true
+    user: "${PUID:-1026}:${PGID:-100}" # owner of the data folder
     ports:
-      # The port you open in the browser. Set APP_PORT in .env, or change 5070 before the "}" here.
-      # Leave the last 5070 alone: that one is inside the container.
       - "${APP_PORT:-5070}:5070"
-    env_file: .env
     environment:
-      HOST: 0.0.0.0
-      PORT: 5070
-      DATA_DIR: /app/data
+      APP_TOKEN: "${APP_TOKEN:?Set APP_TOKEN to a long random password}"
+      CALENDAR_ID: "${CALENDAR_ID:-}"
+      CALENDAR_KEY: "${CALENDAR_KEY:-}"
     volumes:
-      - ./data:/app/data
-      # First start only: brings in everything from the old app. Nothing in it is changed.
-      # Also set OLD_DATA_DIR=/old in .env.
-      # - /volume1/docker/sot-companion-old/data:/old:ro
-    # Synology and other NAS systems: use the owner of the data folder. Find it with: id your-user
-    # user: "1026:100"
-    security_opt:
-      - no-new-privileges:true
+      - "${DATA_DIR:-/volume1/docker/sot-companion/data}:/app/data"

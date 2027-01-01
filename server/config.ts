@@ -29,7 +29,8 @@ export function ensureDirs() {
     for (const d of [DATA_DIR, MEDIA_DIR, BACKUP_DIR]) fs.mkdirSync(d, { recursive: true });
     fs.accessSync(DATA_DIR, fs.constants.W_OK);
   } catch (e) {
-    console.error(`The data folder ${DATA_DIR} can't be written to (${errorText(e)}). In Docker, set "user:" in docker-compose.yml to the owner of that folder.`);
+    const owner = fs.statSync(DATA_DIR, { throwIfNoEntry: false });
+    console.error(`The data folder ${DATA_DIR} can't be written to (${errorText(e)}).${owner ? ` In Docker, set PUID=${owner.uid} and PGID=${owner.gid}, the owner of that folder.` : ""}`);
     process.exit(1);
   }
 }

@@ -8,7 +8,7 @@ RUN npm run typecheck && npm test && npm run build
 # The build is self-contained, so the final image holds only Node and the app.
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=5070 DATA_DIR=/app/data
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=5070 DATA_DIR=/app/data OLD_DATA_DIR=/app/data
 COPY --from=build /app/dist ./dist
 RUN mkdir data && chown node:node data
 USER node
