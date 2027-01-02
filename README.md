@@ -37,6 +37,10 @@ You need Docker with Compose. On Synology that is Container Manager.
 
 Install [Node.js](https://nodejs.org) 24 or newer and double-click `start.cmd`. It opens `http://localhost:5070` and only this computer can reach it.
 
+## Run It on Linux
+
+Install [Node.js](https://nodejs.org) 24 or newer, then run `npm ci`, `npm run build` and `npm start` in this folder. Open `http://localhost:5070`; only this computer can reach it.
+
 ## Sync Your Pirate
 
 Under Settings, Sync:
@@ -51,7 +55,7 @@ Session totals come from comparing syncs. The extension, the hidden browser and 
 
 ## Show It Over the Game
 
-A small Windows program puts your money, Gold Rush, cooking pans, stopwatch and more on top of the game. Choose what it shows under Settings, Game Overlay. See [overlay/README.md](overlay/README.md).
+A small program for Windows and Linux puts your money, Gold Rush, cooking pans, stopwatch and more on top of the game. Choose what it shows under Settings, Game Overlay. See [overlay/README.md](overlay/README.md).
 
 ## Event Calendar
 
@@ -79,7 +83,7 @@ npm run typecheck
 npm test
 ```
 
-`server/` is the API (Hono and SQLite), `shared/` is logic used by both sides, `src/` is the interface (Preact). `overlay/` is the Windows program that shows `src/overlay.tsx` over the game. The dev server opens at `http://localhost:5173`.
+`server/` is the API (Hono and SQLite), `shared/` is logic used by both sides, `src/` is the interface (Preact). `overlay/` is the program that shows `src/overlay.tsx` over the game. The dev server opens at `http://localhost:5173`.
 
 ## Credits
 

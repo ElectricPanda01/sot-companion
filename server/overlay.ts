@@ -10,9 +10,12 @@ import { publish } from "./bus.ts";
 import { errorText, HOST, log, OVERLAY_DIR } from "./config.ts";
 
 const ELECTRON = path.join(OVERLAY_DIR, "node_modules/electron");
-const EXE = path.join(ELECTRON, "dist/electron.exe");
+const LINUX = process.platform === "linux";
+const EXE = path.join(ELECTRON, LINUX ? "dist/electron" : "dist/electron.exe");
+/** A computer with a screen that the overlay can run on. */
+const desktop = process.platform === "win32" || (LINUX && !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY));
 /** Only when nobody but this computer can reach the companion: the buttons run a program on it. */
-const here = process.platform === "win32" && ["127.0.0.1", "localhost", "::1"].includes(HOST) && fs.existsSync(path.join(OVERLAY_DIR, "package.json"));
+const here = desktop && ["127.0.0.1", "localhost", "::1"].includes(HOST) && fs.existsSync(path.join(OVERLAY_DIR, "package.json"));
 
 let downloading = false;
 let error = "";
@@ -69,7 +72,16 @@ export function startOverlay(url: string, code: string) {
   if (!here || downloading || !ready()) throw new OverlayError("Download the overlay first.");
   const env: NodeJS.ProcessEnv = { ...process.env, COMPANION_CODE: code };
   for (const k of ["APP_TOKEN", "CALENDAR_KEY", "ELECTRON_RUN_AS_NODE"]) delete env[k];
-  const child = spawn(EXE, [".", `--companion=${url}`], { cwd: OVERLAY_DIR, detached: true, stdio: "ignore", env });
-  child.on("error", (e) => log("overlay", `could not start: ${errorText(e)}`));
+  // Wayland doesn't let a window stay on top or place itself, so on Linux it runs through X11.
+  const child = spawn(EXE, [...(LINUX ? ["--ozone-platform=x11"] : []), ".", `--companion=${url}`], { cwd: OVERLAY_DIR, detached: true, stdio: "ignore", env });
+  error = "";
+  const failed = (why: string) => {
+    log("overlay", `could not start: ${why}`);
+    error = LINUX ? "It didn't start. Run start.sh in the companion's overlay folder once, which can fix what is missing." : "It didn't start. Download it again, or open start.cmd in the companion's overlay folder.";
+    publish("state");
+  };
+  const began = Date.now();
+  child.on("error", (e) => failed(errorText(e)));
+  child.on("exit", (status, signal) => (status || signal) && Date.now() - began < 5000 && failed(`it stopped with ${status ?? signal}`));
   child.unref();
 }

@@ -1,6 +1,6 @@
 # Game Overlay
 
-Shows your companion on top of the game: money, session, Gold Rush, cooking pans, stopwatch, the current event and your closest pins. It runs on the Windows PC you play on, and works with a companion on that PC or on a NAS.
+Shows your companion on top of the game: money, session, Gold Rush, cooking pans, stopwatch, the current event and your closest pins. It runs on the Windows or Linux PC you play on, and works with a companion on that PC or on a NAS.
 
 ## Set Up
 
@@ -12,7 +12,7 @@ It needs Electron, a free download of about 160 MB that takes up about 375 MB. N
 
 1. Install [Node.js](https://nodejs.org) 24 or newer on the PC you play on.
 2. In the companion, open Settings, Game Overlay, and press **Download**. Unzip it on the PC.
-3. Open `start.cmd`. The first time, it asks before it downloads Electron.
+3. Open `start.cmd`. On Linux, run `sh start.sh` in that folder. The first time, it asks before it downloads Electron.
 4. Enter your companion's address, and a code from Settings, Add a Device, if it asks.
 
 It sits in the system tray, where you can also move it, pick a screen, change the address or quit.
@@ -29,6 +29,14 @@ It sits in the system tray, where you can also move it, pick a screen, change th
 | `Ctrl+Alt+S` | Start or stop the stopwatch |
 
 If another program already uses a key, the tray menu says which one.
+
+## On Linux
+
+- It runs through X11, also on a Wayland desktop, because Wayland doesn't let a window stay on top or place itself.
+- The keys work while the game or another X11 window is in front. Some desktops use `Ctrl+Alt+L` to lock the screen; use the switch in Settings instead.
+- Ubuntu and some others need one change before Electron's sandbox works. `start.sh` checks, shows the two commands, and asks before it runs them.
+- No system tray, as on GNOME? `sh start.sh --quit` closes it and `sh start.sh --setup` changes the address.
+- It doesn't show in the Steam Deck's Game Mode, which decides by itself what appears over a game. Use Desktop Mode.
 
 ## Good to Know
 

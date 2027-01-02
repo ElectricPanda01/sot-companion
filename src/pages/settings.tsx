@@ -99,12 +99,12 @@ const KEYS = [
 function GetOverlay() {
   const { here, state: step, error } = state.value!.overlayProgram;
   const about = !here
-    ? "For the Windows PC you play on. Unzip it there and open start.cmd"
+    ? "For the PC you play on. Unzip it there and open start.cmd, or start.sh on Linux"
     : step === "ready"
       ? "It sits in the system tray, where you can also quit it"
       : step === "downloading"
         ? "This can take a few minutes. You can leave this page"
-        : "Needs Electron, a free download of about 160 MB. It takes up about 375 MB in the companion's folder";
+        : "Needs Electron, a free download of up to 160 MB. It takes up about 375 MB in the companion's folder";
   return (
     <div class="opt">
       <span>

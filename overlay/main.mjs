@@ -8,6 +8,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen,
 import { address, check } from "./connect.mjs";
 
 const HERE = import.meta.dirname;
+const WINDOWS = process.platform === "win32";
 // Settings and the companion sign-in stay in this folder.
 app.setPath("userData", path.join(HERE, "profile"));
 const CONFIG = path.join(HERE, "profile", "overlay.json");
@@ -73,7 +74,7 @@ function move(on) {
   moving = on;
   if (on && !shown) show(true);
   win.setIgnoreMouseEvents(!on);
-  win.setFocusable(on);
+  if (WINDOWS) win.setFocusable(on); // Linux can't change this later, and lets it be dragged anyway
   win.setSkipTaskbar(true);
   win.setAlwaysOnTop(true, "screen-saver");
   if (on) win.focus();
@@ -201,9 +202,15 @@ function ready() {
   void start();
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock() || process.argv.includes("--quit")) app.quit();
 else {
-  app.on("second-instance", () => (win ? show(true) : void start()));
+  // Opening it again shows it. Some Linux desktops have no system tray, so these do what its menu would.
+  app.on("second-instance", (_e, args) => {
+    if (args.includes("--quit")) app.quit();
+    else if (args.includes("--setup")) openSetup();
+    else if (win) show(true);
+    else void start();
+  });
   app.on("window-all-closed", () => {}); // it lives in the system tray
   app.on("will-quit", () => globalShortcut.unregisterAll());
   // Not awaited: Electron is only ready once this file has finished loading.
