@@ -1,22 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
+import { type Battles, battlesSince, NO_BATTLES } from "../shared/battles.ts";
 import { COMPANIES } from "../shared/companies.ts";
-import type { LevelGain, Media, Money, Session, Unlock } from "../shared/types.ts";
+import type { Hourglass, LevelGain, Media, Money, Session, Unlock } from "../shared/types.ts";
 import { publish } from "./bus.ts";
 import { MEDIA_DIR } from "./config.ts";
 import { all, get, readKv, run } from "./db.ts";
 import { requestAutoSync } from "./helper.ts";
+import { sessionCounted } from "./notify.ts";
 
 /** What the profile looked like at one moment, kept so a session can be measured against it. */
-export interface Snapshot extends Money { lifetimeGold?: number | null; levels: Record<string, number>; done: string[] }
+export interface Snapshot extends Money { lifetimeGold?: number | null; levels: Record<string, number>; done: string[]; battles?: Battles }
 /** The balance at the last sync, and everything it has risen by since the session started. */
 export interface Track { last: Money; up: Money }
-export interface SessionResult extends Money { spent: Money; levels: LevelGain[]; unlocks: Unlock[] }
+export interface SessionResult extends Money { spent: Money; levels: LevelGain[]; unlocks: Unlock[]; battles: Battles }
 
 export class SessionError extends Error {}
 
 const NONE: Money = { gold: 0, doubloons: 0, ancientCoins: 0 };
-const EMPTY: SessionResult = { ...NONE, spent: NONE, levels: [], unlocks: [] };
+const EMPTY: SessionResult = { ...NONE, spent: NONE, levels: [], unlocks: [], battles: NO_BATTLES };
 
 const each = (f: (k: keyof Money) => number): Money => ({ gold: f("gold"), doubloons: f("doubloons"), ancientCoins: f("ancientCoins") });
 const startTrack = (s: Money): Track => ({ last: each((k) => s[k]), up: NONE });
@@ -48,17 +50,21 @@ export function compare(from: Snapshot, to: Snapshot, track: Track | null, looku
       return a !== undefined && b > a ? [{ company: c.id, gained: b - a, level: b }] : [];
     }),
     unlocks: to.done.filter((id) => !before.has(id)).flatMap((id) => lookup(id) ?? []),
+    battles: battlesSince(from.battles, to.battles),
   };
 }
 
 function snapshot(): Snapshot | null {
-  const p = readKv<(Money & { lifetimeGold?: number | null }) | null>("profile", null);
+  const p = readKv<(Money & { lifetimeGold?: number | null; hourglass?: Hourglass | null }) | null>("profile", null);
   if (!p) return null;
+  const h = p.hourglass;
   return {
     gold: p.gold,
     doubloons: p.doubloons,
     ancientCoins: p.ancientCoins,
     lifetimeGold: p.lifetimeGold,
+    // Both come from the same part of the export. Without it, zero would look like a pirate who never fought.
+    battles: p.lifetimeGold == null ? undefined : !h ? NO_BATTLES : { servants: { battles: h.servants.battles, wins: h.servants.wins }, guardians: { battles: h.guardians.battles, wins: h.guardians.wins } },
     levels: Object.fromEntries(all<{ id: string; level: number }>("SELECT id, level FROM companies").map((c) => [c.id, c.level])),
     done: all<{ id: string }>("SELECT id FROM items WHERE completed = 1").map((r) => r.id),
   };
@@ -69,7 +75,7 @@ const lookupUnlock = (id: string) => get<Unlock>("SELECT id, kind, name FROM ite
 interface Row {
   id: number; started_at: string; ended_at: string | null; notes: string; excluded: number; original_start: string | null; original_end: string | null;
   baseline: string | null; removed: string; gold: number; doubloons: number; ancient_coins: number; levels: string; unlocks: string;
-  spent: string; track: string | null;
+  spent: string; track: string | null; battles: string;
 }
 
 function measure(r: Row): SessionResult {
@@ -80,12 +86,12 @@ function measure(r: Row): SessionResult {
 /** Writes a finished session's totals. What it was measured from is no longer needed then, unless one more sync is coming. */
 const store = (r: Row, res: SessionResult, more = false) =>
   run(
-    "UPDATE sessions SET gold = ?, doubloons = ?, ancient_coins = ?, spent = ?, levels = ?, unlocks = ?, baseline = ?, track = ? WHERE id = ?",
-    res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.spent), JSON.stringify(res.levels), JSON.stringify(res.unlocks), more ? r.baseline : null, more ? r.track : null, r.id,
+    "UPDATE sessions SET gold = ?, doubloons = ?, ancient_coins = ?, spent = ?, levels = ?, unlocks = ?, battles = ?, baseline = ?, track = ? WHERE id = ?",
+    res.gold, res.doubloons, res.ancientCoins, JSON.stringify(res.spent), JSON.stringify(res.levels), JSON.stringify(res.unlocks), JSON.stringify(res.battles), more ? r.baseline : null, more ? r.track : null, r.id,
   );
 
 function resultOf(r: Row): SessionResult {
-  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, spent: JSON.parse(r.spent), levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks) };
+  if (r.ended_at) return { gold: r.gold, doubloons: r.doubloons, ancientCoins: r.ancient_coins, spent: JSON.parse(r.spent), levels: JSON.parse(r.levels), unlocks: JSON.parse(r.unlocks), battles: JSON.parse(r.battles) };
   return measure(r);
 }
 
@@ -149,6 +155,7 @@ export function onProfileImported() {
   if (e?.at === "end") {
     const r = get<Row>("SELECT * FROM sessions WHERE id = ? AND ended_at IS NOT NULL AND baseline IS NOT NULL", e.id);
     if (r) store(r, measure(r));
+    summarize(e.id);
   }
   if (!open) return;
   if (!open.baseline || (e?.at === "start" && e.id === open.id)) run("UPDATE sessions SET baseline = ?, track = ? WHERE id = ?", JSON.stringify(now), JSON.stringify(startTrack(now)), open.id);
@@ -164,12 +171,24 @@ export function addLifetimeGold() {
   if (from.lifetimeGold == null && from.gold === now.gold) run("UPDATE sessions SET baseline = ? WHERE id = ?", JSON.stringify({ ...from, lifetimeGold: now.lifetimeGold }), open.id);
 }
 
+/** Sends a session's summary. With one more sync coming, it waits for that, so the totals are right. */
+let waiting: NodeJS.Timeout | undefined;
+function summarize(id: number, wait = 0) {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => {
+    const r = get<Row>("SELECT * FROM sessions WHERE id = ? AND ended_at IS NOT NULL", id);
+    if (r) sessionCounted(toSession(r, []));
+  }, wait);
+  waiting.unref();
+}
+
 export function endSession(id: number) {
   const r = row(id);
   if (r.ended_at) throw new SessionError("That session has already ended.");
   markEdge(id, "end");
   store(r, measure(r), !!edge);
   run("UPDATE sessions SET ended_at = ? WHERE id = ?", new Date().toISOString(), id);
+  summarize(id, edge ? EDGE : 0);
   changed();
 }
 

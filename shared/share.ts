@@ -1,9 +1,10 @@
+import { bothSides, wonAndLost } from "./battles.ts";
 import { companyById } from "./companies.ts";
 import { duration } from "./time.ts";
 import type { Session } from "./types.ts";
 
 export type ShareFormat = "discord" | "markdown" | "plain";
-export interface ShareParts { money: boolean; levels: boolean; unlocks: boolean; notes: boolean }
+export interface ShareParts { money: boolean; battles: boolean; levels: boolean; unlocks: boolean; notes: boolean }
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toLocaleString("en-US")}`;
 
@@ -34,6 +35,8 @@ export function shareText(s: Session, format: ShareFormat, parts: ShareParts): s
     else out.push("", ...money.map(([l, v]) => `${bullet}${bold(l)}: ${signed(v)}`));
   }
   if (parts.money && spentText(s).length) out.push("", `Spent ${spentText(s).join(", ")}`);
+  const fought = bothSides(s.battles);
+  if (parts.battles && fought.battles) out.push("", `${bold("Hourglass")}: ${wonAndLost(fought)} (${fought.percent}%)`);
   if (parts.levels && levels.length) out.push("", bold("Levels"), ...levels.map((l) => bullet + l));
   if (parts.unlocks) for (const [title, list] of groups) if (list.length) out.push("", bold(title), ...list.map((u) => bullet + u.name));
   if (parts.notes && s.notes.trim()) out.push("", format === "plain" ? s.notes.trim() : s.notes.trim().split("\n").map((l) => `> ${l}`).join("\n"));

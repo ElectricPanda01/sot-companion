@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { sortCompanies } from "../shared/companies.ts";
+import { places } from "../shared/overlay.ts";
 import { pirate } from "./pirate.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sot-api-"));
@@ -63,9 +64,13 @@ test("the overlay download leaves out Electron and the sign-in, and only Setting
 });
 
 test("overlay settings are saved one at a time", async () => {
-  await call("PATCH", "/settings", { overlay: { blocks: ["rush", "money"] } });
-  const s = await call("PATCH", "/settings", { overlay: { slim: true } });
-  assert.deepEqual(s.body.overlay, { slim: true, blocks: ["money", "rush"] });
+  const before = (await state()).settings.overlay;
+  await call("PATCH", "/settings", { overlay: { preset: { id: "hourglass", at: { mr: ["rush", "money"] } } } });
+  await call("PATCH", "/settings", { overlay: { keys: { ...before.keys, show: "F8" } } });
+  await call("PATCH", "/settings", { overlay: { screen: { w: 2560, h: 1440, scale: 125 } } });
+  const s = await call("PATCH", "/settings", { overlay: { preset: { id: "hourglass", slim: true }, use: "hourglass" } });
+  const [adventure, hourglass] = before.presets;
+  assert.deepEqual(s.body.overlay, { use: "hourglass", presets: [adventure, { ...hourglass, slim: true, at: places({ mr: ["rush", "money"] }) }], keys: { ...before.keys, show: "F8" }, screen: { w: 2560, h: 1440, scale: 125 } });
 });
 
 test("a section missing from a later sync keeps its last copy", async () => {
@@ -113,6 +118,38 @@ test("buying things never lowers what a session earned", async () => {
   const [done] = (await call("GET", "/sessions")).body;
   assert.deepEqual([done.gold, done.spent.gold], [9000, 12_000]);
   await call("DELETE", `/sessions/${done.id}`);
+});
+
+test("a session counts Hourglass battles won and lost", async () => {
+  const sync = (fought: [number, number], won: [number, number], parts: object = {}) => {
+    const p: any = pirate(1000);
+    const add = (id: string, v: number) => p.captaincy.Pirate.Alignments[0].Accolades.push({ ProgressId: `${id}:x:0`, Stats: [{ Value: v }] });
+    add("a3325f7c-31a5-482d-a9e1-48a35a9bbc12", fought[0]);
+    add("4e2440ba-9472-4dfb-8ced-c884c4a6a036", won[0]);
+    add("2e160334-b56a-4db6-afcc-9b035e281d32", fought[1]);
+    add("156c78bb-d64a-4fda-95fd-79ff052049d0", won[1]);
+    return call("POST", "/import", { ...p, ...parts });
+  };
+  const live = async () => (await state()).session.battles;
+  await sync([10, 50], [4, 30]);
+  await call("POST", "/sessions");
+  assert.deepEqual(await live(), { servants: { battles: 0, wins: 0 }, guardians: { battles: 0, wins: 0 } });
+  await sync([10, 53], [4, 32]);
+  assert.deepEqual(await live(), { servants: { battles: 0, wins: 0 }, guardians: { battles: 3, wins: 2 } });
+  await sync([0, 0], [0, 0], { captaincy: undefined }); // an export with that part missing
+  await sync([12, 53], [4, 32]);
+  const { id } = (await state()).session;
+  await call("POST", `/sessions/${id}/end`);
+  await sync([99, 99], [99, 99]);
+  const [done] = (await call("GET", "/sessions")).body;
+  assert.deepEqual(done.battles, { servants: { battles: 2, wins: 0 }, guardians: { battles: 3, wins: 2 } });
+  await call("DELETE", `/sessions/${id}`);
+
+  await sync([0, 0], [0, 0], { captaincy: undefined });
+  await call("POST", "/sessions");
+  await sync([12, 53], [4, 32]);
+  assert.equal((await live()).guardians.battles, 0, "without a count to start from, a lifetime isn't one session");
+  await call("DELETE", `/sessions/${(await state()).session.id}`);
 });
 
 test("session times can be fixed and restored, but not made impossible", async () => {

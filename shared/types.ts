@@ -1,3 +1,4 @@
+import type { Battles } from "./battles.ts";
 import type { Layout } from "./layout.ts";
 import type { OverlaySettings } from "./overlay.ts";
 
@@ -119,6 +120,8 @@ export interface Session {
   spent: Money;
   levels: LevelGain[];
   unlocks: Unlock[];
+  /** Hourglass battles fought during the session. */
+  battles: Battles;
   media: Media[];
 }
 

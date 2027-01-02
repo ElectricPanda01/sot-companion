@@ -1,5 +1,6 @@
 /** One session: what it earned, its notes and its media. Used by the flyout and the Sessions page. */
 import { useSignal } from "@preact/signals";
+import { bothSides, record, SIDES, wonAndLost } from "../../shared/battles.ts";
 import { companyById } from "../../shared/companies.ts";
 import { type ShareFormat, shareText, spentText } from "../../shared/share.ts";
 import { ago, clockTime, duration, stopwatchText } from "../../shared/time.ts";
@@ -82,6 +83,7 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
   const end = s.endedAt ? Date.parse(s.endedAt) : now.value;
   const timed = (logs.value ?? []).filter((l) => Date.parse(l.at) >= Date.parse(s.startedAt) && Date.parse(l.at) <= end);
   const bought = spentText(s);
+  const fought = bothSides(s.battles);
   const open = (id: string | null) => {
     if (!id) return;
     fly.value = null;
@@ -117,6 +119,26 @@ export function SessionBody({ s, short }: { s: Session; short?: boolean }) {
         <p class="spent" title="Things you bought don't lower what you earned">
           Spent <b>{bought.join(", ")}</b>
         </p>
+      )}
+      {fought.battles > 0 && (
+        <section>
+          <h3>Hourglass</h3>
+          {SIDES.filter((x) => s.battles[x.key].battles > 0).map((x) => (
+            <div class="line" key={x.id}>
+              <Emblem id={x.id} size={24} />
+              <span>{companyById(x.id).name}</span>
+              <b class="num">{record(s.battles[x.key]).percent}%</b>
+              <span class="mut">{wonAndLost(s.battles[x.key])}</span>
+            </div>
+          ))}
+          {SIDES.every((x) => s.battles[x.key].battles > 0) && (
+            <div class="line">
+              <span>Both sides</span>
+              <b class="num">{fought.percent}%</b>
+              <span class="mut">{wonAndLost(fought)}</span>
+            </div>
+          )}
+        </section>
       )}
       {s.levels.length > 0 && (
         <section>
@@ -216,7 +238,7 @@ export function FixTime({ s, onClose }: { s: Session; onClose: () => void }) {
 
 export function ShareDialog({ s, onClose }: { s: Session; onClose: () => void }) {
   const format = useSignal<ShareFormat>("discord");
-  const parts = useSignal({ money: true, levels: true, unlocks: true, notes: false });
+  const parts = useSignal({ money: true, battles: true, levels: true, unlocks: true, notes: false });
   const text = shareText(s, format.value, parts.value);
   const toggle = (k: keyof typeof parts.value, label: string) => <Switch label={label} on={parts.value[k]} onChange={(v) => (parts.value = { ...parts.value, [k]: v })} />;
   return (
@@ -225,6 +247,7 @@ export function ShareDialog({ s, onClose }: { s: Session; onClose: () => void })
         <Seg label="Format" value={format.value} options={[{ value: "discord", label: "Discord" }, { value: "markdown", label: "Markdown" }, { value: "plain", label: "Plain text" }]} onPick={(v) => (format.value = v)} />
         <div class="two">
           {toggle("money", "Money")}
+          {bothSides(s.battles).battles > 0 && toggle("battles", "Hourglass")}
           {toggle("levels", "Levels")}
           {toggle("unlocks", "Unlocks")}
           {toggle("notes", "Notes")}

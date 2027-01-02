@@ -1,6 +1,6 @@
 import { RANKED } from "../shared/companies.ts";
 import { cleanLayout, DEFAULT_LAYOUT } from "../shared/layout.ts";
-import { cleanOverlay, DEFAULT_OVERLAY } from "../shared/overlay.ts";
+import { changeOverlay, cleanOverlay, DEFAULT_OVERLAY } from "../shared/overlay.ts";
 import { THEMES } from "../shared/themes.ts";
 import { ZONES } from "../shared/time.ts";
 import type { Settings } from "../shared/types.ts";
@@ -36,7 +36,7 @@ export function patchSettings(patch: any): Settings {
   bool("mute");
   bool("quickAccess");
   if (patch?.layout && typeof patch.layout === "object") s.layout = cleanLayout({ ...s.layout, ...patch.layout });
-  if (patch?.overlay && typeof patch.overlay === "object") s.overlay = cleanOverlay({ ...s.overlay, ...patch.overlay });
+  if (patch?.overlay && typeof patch.overlay === "object") s.overlay = changeOverlay(s.overlay, patch.overlay);
   if (Array.isArray(patch?.companyOrder)) s.companyOrder = RANKED.filter((id) => patch.companyOrder.includes(id)).sort((a, b) => patch.companyOrder.indexOf(a) - patch.companyOrder.indexOf(b));
   if (THEMES.some((t) => t.id === patch?.theme)) s.theme = patch.theme;
   if (ZONES.some((z) => z.value === patch?.goldRushZone)) s.goldRushZone = patch.goldRushZone;

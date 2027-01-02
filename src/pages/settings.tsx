@@ -1,9 +1,12 @@
 import { useSignal } from "@preact/signals";
 import { DEFAULT_LAYOUT } from "../../shared/layout.ts";
-import { BLOCKS } from "../../shared/overlay.ts";
+import { TOPICS } from "../../shared/notify.ts";
 import { THEMES } from "../../shared/themes.ts";
 import { ago, countdown } from "../../shared/time.ts";
 import type { SourceStatus } from "../../shared/types.ts";
+import { apple, installed, installer, secure, setTopic, supported, testNotification, topics } from "../notify.ts";
+import { Hotkeys } from "../overlay-edit.tsx";
+import { openPresets, PresetEditor } from "../overlay-presets.tsx";
 import { act, api, ask, copyText, editing, go, now, saveSettings, say, settings, state } from "../store.ts";
 import { n, Out, Panel, Switch } from "../ui/bits.tsx";
 import { ZonePicker } from "./handbook.tsx";
@@ -91,10 +94,60 @@ function AddDevice() {
   );
 }
 
-const KEYS = [
-  ["O", "Show or hide it"], ["L", "Full or one line"], ["M", "Move it"], ["1 to 6", "Start cooking, in the order on the Timers page"],
-  ["X", "Take off the pan closest to burning"], ["S", "Start or stop the stopwatch"],
-];
+function NotifyPanel() {
+  const busy = useSignal(false);
+  const during = async (work: Promise<unknown>, done?: string) => {
+    busy.value = true;
+    await act(work, done);
+    busy.value = false;
+  };
+  const how = installed.value
+    ? "You're using the installed app"
+    : apple
+      ? "In Safari, tap Share, then Add to Home Screen. Notifications need it there"
+      : installer.value
+        ? "Opens in its own window, like any other app"
+        : "Use Install or Add to Home screen in your browser's menu";
+  return (
+    <Panel title="Notifications">
+      {!secure && (
+        <div class="need" role="note">
+          <b>A valid SSL certificate is needed</b>
+          <p>
+            Notifications and installing the app only work over HTTPS, with a certificate this device trusts. On the computer that runs the companion, <code>http://localhost{location.port && `:${location.port}`}</code> works too.
+          </p>
+        </div>
+      )}
+      {secure && !supported && !apple && <p class="mut">This browser doesn't have notifications for websites.</p>}
+      <div class={`opt ${secure ? "" : "off"}`}>
+        <span>
+          <b>Install the app</b>
+          <small>{how}</small>
+        </span>
+        {(installer.value || !secure) && (
+          <button class="btn" disabled={!secure} onClick={() => void installer.value?.prompt()}>
+            Install
+          </button>
+        )}
+      </div>
+      {TOPICS.map((t) => (
+        <Switch key={t.id} label={t.name} about={t.about} disabled={!supported || busy.value} on={topics.value.includes(t.id)} onChange={(on) => void during(setTopic(t.id, on))} />
+      ))}
+      {topics.value.length > 0 && (
+        <div class="opt">
+          <span>
+            <b>Try it</b>
+            <small>Sends one to this device</small>
+          </span>
+          <button class="btn" disabled={busy.value} onClick={() => void during(testNotification(), "Sent. It should show up in a few seconds")}>
+            Send a test
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /** Getting and starting the overlay program. On a NAS it is a download for the PC, because only that one runs the game. */
 function GetOverlay() {
   const { here, state: step, error } = state.value!.overlayProgram;
@@ -110,6 +163,7 @@ function GetOverlay() {
       <span>
         <b>Overlay program</b>
         <small>{about}</small>
+        {!here && state.value!.locked && <small>If it asks for a code, get one from Add a Device on this page. Type the six digits, not the sign-in link</small>}
         {error && <small class="error">{error}</small>}
       </span>
       {!here ? (
@@ -129,27 +183,42 @@ function GetOverlay() {
   );
 }
 
-/** What the overlay program shows over the game. */
+/** What the overlay program shows over the game. All of it can be changed on the overlay itself too. */
 function OverlayPanel() {
-  const { slim, blocks } = settings.value!.overlay;
+  const { keys, presets, use } = settings.value!.overlay;
   return (
     <Panel title="Game Overlay">
       <GetOverlay />
-      <Switch label="One line" about="A thin strip instead of the full column" on={slim} onChange={(v) => saveSettings({ overlay: { slim: v } })} />
-      {BLOCKS.map((b) => (
-        <Switch label={b.name} about={b.about} on={blocks.includes(b.id)} onChange={(v) => saveSettings({ overlay: { blocks: v ? [...blocks, b.id] : blocks.filter((x) => x !== b.id) } })} />
-      ))}
+      <div class="opt">
+        <span>
+          <b>Presets</b>
+          <small>Arrange what shows where, and switch between them in the game</small>
+        </span>
+        <button class="btn" onClick={openPresets}>
+          Edit presets
+        </button>
+      </div>
+      <ul class="lst">
+        {presets.map((p) => (
+          <li key={p.id}>
+            <span>
+              {p.name}
+              {p.id === use && <span class="mut"> (on the overlay)</span>}
+            </span>
+            <b class={p.key ? "" : "mut"}>{p.key || "No hotkey"}</b>
+          </li>
+        ))}
+      </ul>
+      {keys.edit && (
+        <p class="mut">
+          Press <b>{keys.edit}</b> in the game to change any of this right there.
+        </p>
+      )}
       <details>
-        <summary>Keys that work in the game</summary>
-        <ul class="lst">
-          {KEYS.map(([key, does]) => (
-            <li>
-              <span>{does}</span>
-              <b>Ctrl+Alt+{key}</b>
-            </li>
-          ))}
-        </ul>
+        <summary>Hotkeys</summary>
+        <Hotkeys />
       </details>
+      <PresetEditor />
     </Panel>
   );
 }
@@ -202,6 +271,7 @@ export function Settings() {
               <ZonePicker />
             </div>
           </Panel>
+          <NotifyPanel />
           <OverlayPanel />
           <Panel title="Data">
             {state.value!.sources.map((x) => (

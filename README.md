@@ -31,7 +31,9 @@ You need Docker with Compose. On Synology that is Container Manager.
 
 **Update:** replace the files, keep `.env`, and run the same command again.
 
-**HTTPS:** optional. Point your NAS's reverse proxy at that port. HTTPS also lets phones install the app to the home screen.
+**HTTPS:** optional for using the companion in a browser. Point your NAS's reverse proxy at that port.
+
+> **Installing the app (PWA) needs a valid SSL certificate.** Browsers only allow it over HTTPS, with a certificate the device trusts. Notifications need the same. A page that opens with a certificate warning doesn't count. Synology can get a free certificate from Let's Encrypt under Control Panel, Security, Certificate. The one exception is `http://localhost` on the computer that runs the companion.
 
 ## Run It on Windows
 
@@ -39,7 +41,9 @@ Install [Node.js](https://nodejs.org) 24 or newer and double-click `start.cmd`. 
 
 ## Run It on Linux
 
-Install [Node.js](https://nodejs.org) 24 or newer, then run `npm ci`, `npm run build` and `npm start` in this folder. Open `http://localhost:5070`; only this computer can reach it.
+Install [Node.js](https://nodejs.org) 24 or newer, then run `sh start.sh` in this folder. It opens `http://localhost:5070` and only this computer can reach it.
+
+On both systems this can be the PC you play on. The overlay, notifications and installing the app all work there without a NAS or a certificate.
 
 ## Sync Your Pirate
 
@@ -51,11 +55,11 @@ Under Settings, Sync:
 - **Sync helper:** the hidden browser for when the companion runs on a NAS, as a small program with its own sign-in. See [agent/README.md](agent/README.md).
 - **By hand:** paste or upload a profile export.
 
-Session totals come from comparing syncs. The extension, the hidden browser and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
+Session totals, Hourglass wins and losses among them, come from comparing syncs. The extension, the hidden browser and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
 
 ## Show It Over the Game
 
-A small program for Windows and Linux puts your money, Gold Rush, cooking pans, stopwatch and more on top of the game. Choose what it shows under Settings, Game Overlay. See [overlay/README.md](overlay/README.md).
+A small program for Windows and Linux puts your money, Gold Rush, cooking pans, stopwatch, Hourglass results and more on top of the game. Arrange presets for it under Settings, Game Overlay, and switch between them with a hotkey, or press `Ctrl+Alt+M` in the game to change it right there. See [overlay/README.md](overlay/README.md).
 
 ## Event Calendar
 

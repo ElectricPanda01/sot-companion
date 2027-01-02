@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from "electron";
 import { address, check } from "./connect.mjs";
+import { accelerator, cleanKeys } from "./keys.mjs";
 
 const HERE = import.meta.dirname;
 const WINDOWS = process.platform === "win32";
@@ -31,16 +32,17 @@ let code = process.env.COMPANION_CODE ?? "";
 delete process.env.COMPANION_CODE;
 if (given) save({ url: given });
 
-const KEYS = {
-  O: () => show(!shown), L: () => press("slim"), M: () => move(!moving), X: () => press("off"), S: () => press("watch"),
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((k) => [k, () => press(String(k))])),
-};
+/** What this program does itself. The page does the rest, and knows the cooking keys by their number. */
+const OWN = { edit: () => customize(!editing), show: () => show(!shown) };
+let keys = cleanKeys(config.keys);
 
 let win = null;
 let setup = null;
 let tray = null;
 let shown = true;
-let moving = false;
+let editing = false;
+/** While a new hotkey is being pressed, none may be registered, or the system would keep it from the page. */
+let holding = false;
 let status = "";
 let taken = [];
 let retry = 0;
@@ -55,6 +57,22 @@ async function signIn(url, code) {
 }
 const press = (key) => win?.webContents.send("key", key);
 
+function register() {
+  globalShortcut.unregisterAll();
+  taken = [];
+  if (!holding)
+    for (const [id, key] of Object.entries(keys)) {
+      const combo = accelerator(key);
+      if (combo && !globalShortcut.register(combo, OWN[id] ?? (() => press(id.replace("cook", ""))))) taken.push(id);
+    }
+  menu();
+}
+function hold(on) {
+  if (on === holding) return;
+  holding = on;
+  register();
+}
+
 function say(text) {
   status = text;
   menu();
@@ -62,19 +80,22 @@ function say(text) {
 
 function show(on) {
   shown = on;
-  if (!on) move(false);
+  if (!on) customize(false);
   if (on) win?.showInactive();
   else win?.hide();
   menu();
 }
 
-/** While it is being moved the overlay takes clicks, so the game has to let go of the mouse. */
-function move(on) {
-  if (!win || on === moving) return;
-  moving = on;
+/** While it is being customized the overlay takes clicks and keys, so the game has to let go of them. */
+function customize(on) {
+  if (!win || on === editing) return;
+  editing = on;
+  hold(false);
   if (on && !shown) show(true);
+  // Linux decides whether a window can take keys when it is made, so there it is made again.
+  if (!WINDOWS) return openOverlay();
   win.setIgnoreMouseEvents(!on);
-  if (WINDOWS) win.setFocusable(on); // Linux can't change this later, and lets it be dragged anyway
+  win.setFocusable(on);
   win.setSkipTaskbar(true);
   win.setAlwaysOnTop(true, "screen-saver");
   if (on) win.focus();
@@ -85,6 +106,12 @@ function move(on) {
 
 const display = () => screen.getAllDisplays().find((d) => d.id === config.display) ?? screen.getPrimaryDisplay();
 const fit = () => win?.setBounds(display().bounds);
+const screenList = () => screen.getAllDisplays().map((d, k) => ({ id: d.id, name: `${k + 1}: ${d.size.width} x ${d.size.height}${d.id === screen.getPrimaryDisplay().id ? ", main" : ""}`, on: d.id === display().id }));
+function useScreen(id) {
+  save({ display: id });
+  fit();
+  menu();
+}
 
 function menu() {
   if (!tray) return;
@@ -94,13 +121,14 @@ function menu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       ...(status ? [{ label: status, enabled: false }] : []),
-      ...(taken.length ? [{ label: `Used by another program: ${taken.map((k) => `Ctrl+Alt+${k}`).join(", ")}`, enabled: false }] : []),
+      ...(taken.length ? [{ label: `Used by another program: ${taken.map((id) => keys[id]).join(", ")}`, enabled: false }] : []),
       ...(status || taken.length ? [{ type: "separator" }] : []),
       { label: shown ? "Hide overlay" : "Show overlay", enabled: on, click: () => show(!shown) },
       { label: "Full or one line", enabled: on, click: () => press("slim") },
-      { label: moving ? "Done moving" : "Move overlay", enabled: on, click: () => move(!moving) },
+      { label: "Next preset", enabled: on, click: () => press("next") },
+      { label: editing ? "Done customizing" : "Customize", enabled: on, click: () => customize(!editing) },
       ...(screens.length > 1
-        ? [{ label: "Screen", submenu: screens.map((d, k) => ({ label: `${k + 1}: ${d.size.width} x ${d.size.height}${d.id === screen.getPrimaryDisplay().id ? ", main" : ""}`, type: "radio", checked: d.id === display().id, click: () => (save({ display: d.id }), fit(), menu()) })) }]
+        ? [{ label: "Screen", submenu: screenList().map((s) => ({ label: s.name, type: "radio", checked: s.on, click: () => useScreen(s.id) })) }]
         : []),
       { type: "separator" },
       { label: "Open companion", enabled: !!config.url, click: () => shell.openExternal(config.url) },
@@ -120,23 +148,27 @@ const fromSetup = (e) => setup && e.sender === setup.webContents;
 
 function openOverlay() {
   win?.destroy();
-  moving = false;
+  if (WINDOWS) editing = false;
+  const open = editing;
   win = new BrowserWindow({
     ...display().bounds, show: false, transparent: true, frame: false, hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    focusable: false, skipTaskbar: true, title: "Companion Overlay", icon,
+    focusable: open, skipTaskbar: true, title: "Companion Overlay", icon,
     webPreferences: { preload: path.join(HERE, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
   });
   const made = win;
   fit(); // Windows makes a new window leave room for the taskbar, which a game covers
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setIgnoreMouseEvents(true);
+  win.setIgnoreMouseEvents(!open);
   fence(win.webContents, (url) => URL.canParse(url) && new URL(url).origin === config.url);
   win.webContents.on("render-process-gone", () => later(start));
   win.on("closed", () => win === made && (win = null));
-  win.once("ready-to-show", () => shown && made.showInactive());
+  win.once("ready-to-show", () => shown && (open ? made.show() : made.showInactive()));
   win.loadURL(`${config.url}/over-game`).then(
-    () => say(""),
-    () => later(start),
+    () => {
+      if (open) made.webContents.send("move", true);
+      say("");
+    },
+    () => win === made && later(start), // one that was replaced has nothing to retry
   );
 }
 
@@ -149,6 +181,8 @@ const later = (fn) => {
 async function start() {
   clearTimeout(retry);
   if (!config.url) return openSetup();
+  editing = false;
+  hold(false);
   const url = config.url;
   let found = await check(fetcher, url);
   if (found.signIn && code) {
@@ -189,14 +223,25 @@ ipcMain.handle("setup-connect", async (e, given, code) => {
   }
   return found;
 });
-ipcMain.on("moved", (e) => fromOverlay(e) && move(false));
+ipcMain.on("moved", (e) => fromOverlay(e) && customize(false));
+ipcMain.handle("set-keys", (e, wanted) => {
+  if (!fromOverlay(e)) return [];
+  keys = cleanKeys(wanted);
+  save({ keys });
+  holding = false;
+  register();
+  return taken;
+});
+ipcMain.on("hold-keys", (e, on) => fromOverlay(e) && hold(!!on));
+ipcMain.handle("screens", (e) => (fromOverlay(e) ? screenList() : []));
+ipcMain.on("set-screen", (e, id) => fromOverlay(e) && screen.getAllDisplays().some((d) => d.id === id) && useScreen(id));
 ipcMain.on("signed-out", (e) => fromOverlay(e) && void start());
 
 function ready() {
   session.defaultSession.setPermissionRequestHandler((_contents, _what, answer) => answer(false));
   tray = new Tray(icon.resize({ width: 16, height: 16 }));
   tray.on("click", () => win && show(!shown));
-  taken = Object.entries(KEYS).filter(([key, run]) => !globalShortcut.register(`Control+Alt+${key}`, run)).map(([key]) => key);
+  register();
   for (const change of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(change, () => (fit(), menu()));
   menu();
   void start();

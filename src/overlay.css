@@ -1,7 +1,18 @@
 /* The overlay, drawn over the game. Plates are nearly solid, because nothing can blur the game behind them. */
 html.overlay, html.overlay body { background: transparent; overflow: hidden; scrollbar-gutter: auto; }
 html.overlay body { user-select: none; cursor: default; }
-.ov { --plate: color-mix(in srgb, var(--deep) 85%, transparent); --edge: color-mix(in srgb, var(--contour) 75%, transparent); --groove: color-mix(in srgb, var(--contour) 65%, var(--deep)); position: fixed; width: 268px; display: grid; gap: 5px; font-size: 14px; line-height: 1.3; }
+.over { position: fixed; inset: 0; }
+.ov { --edge: color-mix(in srgb, var(--contour) 75%, transparent); --groove: color-mix(in srgb, var(--contour) 65%, var(--deep)); position: absolute; width: 268px; display: grid; gap: 5px; font-size: 14px; line-height: 1.3; zoom: var(--size); translate: calc(var(--cx, 0%) + var(--nx, 0px) / var(--size)) calc(var(--cy, 0%) + var(--ny, 0px) / var(--size)); }
+/* Here, so a block can have a --solid of its own. The shadow only shows where the background is thin. */
+.ov .piece { --plate: color-mix(in srgb, var(--deep) var(--solid), transparent); text-shadow: 0 0 3px var(--deep), 0 1px 2px var(--deep); }
+/* The zoom counts for these distances as well, so they are divided by it. */
+.ov.at-t { top: calc(var(--gap) / var(--size)); }
+.ov.at-b { bottom: calc(var(--gap) / var(--size)); }
+.ov.at-l { left: calc(var(--gap) / var(--size)); }
+.ov.at-r { right: calc(var(--gap) / var(--size)); }
+.ov.at-c { left: 50%; --cx: -50%; }
+.ov.at-m { top: 50%; --cy: -50%; }
+.ov.free.at-l, .ov.free.at-r, .ov.ghost { right: auto; }
 .ov .plate, .notice { position: relative; background: var(--plate); border: 1px solid var(--edge); border-radius: 2px; padding: 8px 11px; overflow: hidden; }
 .ov .plate > * { position: relative; }
 .ov .pair { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -18,6 +29,21 @@ html.overlay body { user-select: none; cursor: default; }
 .ov .coins:first-child img { width: 20px; height: 20px; }
 .ov .below { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--edge); }
 .ov .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--live); }
+
+/* On the right side of the screen money is mirrored, so its numbers line up with the edge. */
+.ov.at-r .money .pair, .ov.at-r .money .pair > :first-child { flex-direction: row-reverse; }
+.ov.at-r .money .pair > :first-child { display: flex; align-items: center; }
+.ov.at-r .money img, .ov.at-r .money .dot { margin: 0 0 0 8px; }
+.ov.at-r .money small { display: block; text-align: right; }
+
+.ov .under { display: block; margin-top: 5px; }
+.ov .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov .tick { display: flex; align-items: center; gap: 9px; }
+.ov .tick + .tick { margin-top: 5px; }
+.ov .tick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov .tick::before { content: ""; flex: none; width: 12px; height: 12px; border: 1.5px solid var(--ink-2); border-radius: 2px; }
+.ov .tick.ok { color: var(--ink-2); }
+.ov .tick.ok::before { background: var(--good); border-color: var(--good); }
 
 /* While Gold Rush is on, its own plate is the timer: it drains over the hour. */
 .ov .goldrush.soon { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
@@ -38,13 +64,38 @@ html.overlay body { user-select: none; cursor: default; }
 .ov .pan.late .time, .ov .pan.late small { color: var(--bad); }
 
 .ov.slim { width: max-content; display: flex; font-size: 15px; }
+.ov.slim .piece { display: flex; gap: 5px; }
 .ov.slim .plate { display: flex; align-items: center; gap: 8px; padding: 6px 11px; white-space: nowrap; }
 .ov.slim .plate.pan { margin: 0; }
 .ov.slim img { margin: 0; }
 .ov.slim .time, .ov.slim .up { font-size: 15px; }
 
-.ov.moving { outline: 2px dashed var(--buff); outline-offset: 6px; cursor: move; touch-action: none; }
-.mover { position: fixed; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: var(--deep); border: 1px solid var(--buff); border-radius: 2px; }
+/* Customizing */
+.over > .aimed { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.dim { position: absolute; inset: 0; background: #06080b80; }
+.ov.open { min-width: 268px; min-height: 54px; outline: 1.5px dashed color-mix(in srgb, var(--buff) 60%, transparent); outline-offset: 6px; }
+.ov.open.near { outline: 2px solid var(--buff); }
+.ov.open .piece { cursor: grab; touch-action: none; }
+.ov.open .piece:hover .plate { border-color: var(--buff); }
+.ov .piece.away { opacity: 0.3; }
+.ov .blank { border-style: dashed; }
+.ov .blank b { color: var(--ink-2); }
+.ov:not(.slim) .blank small { display: block; }
+.ov .drop { display: grid; place-items: center; color: #fff; text-shadow: 0 1px 3px #000; }
+.ov.near .drop { visibility: hidden; }
+.ov.ghost { z-index: 9; position: fixed; pointer-events: none; }
+.ov.free.open { min-width: 0; min-height: 0; }
+.ov.ghost .plate { box-shadow: 0 10px 30px var(--shade); }
+.custom { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; width: min(640px, 100vw - 24px); height: min(760px, 100vh - 24px); background: var(--sea); border: 1px solid var(--contour); border-radius: 2px; box-shadow: 0 20px 60px #000a; }
+/* Out of the way of the crosshair, so it can be lined up with the game. */
+@media (min-width: 1400px) { .custom.aside { left: 24px; translate: 0 -50%; } }
+.custom > header, .custom > footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
+.custom > header { border-bottom: 1px solid var(--contour); background: var(--shoal); }
+.custom > footer { border-top: 1px solid var(--contour); }
+.custom h2 { font-size: 20px; }
+.custom .pick { flex: none; padding: 14px 20px 6px; }
+.custom .list { flex: 1; min-height: 0; overflow: auto; padding: 6px 20px 12px; scrollbar-width: thin; scrollbar-color: var(--contour) transparent; }
+.custom .list > .mut { padding: 8px 0; }
 
 .notice { --plate: color-mix(in srgb, var(--deep) 93%, transparent); --edge: var(--gold); position: fixed; left: 50%; top: 96px; translate: -50% 0; min-width: 360px; padding: 13px 22px; text-align: center; }
 .notice b { display: block; font-size: 22px; font-weight: 650; line-height: 1.25; color: var(--gold); }

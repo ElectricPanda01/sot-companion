@@ -75,13 +75,14 @@ export function Seg<T extends string | number>({ value, options, onPick, label }
   );
 }
 
-export const Switch = ({ on, onChange, label, about }: { on: boolean; onChange: (v: boolean) => void; label: string; about?: string }) => (
-  <label class="switch">
+/** It shows what `on` says, so a change that fails goes back by itself. */
+export const Switch = ({ on, onChange, label, about, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; about?: string; disabled?: boolean }) => (
+  <label class={`switch ${disabled ? "off" : ""}`}>
     <span>
       <b>{label}</b>
       {about && <small>{about}</small>}
     </span>
-    <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} />
+    <input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} />
   </label>
 );
 

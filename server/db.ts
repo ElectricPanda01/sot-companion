@@ -74,6 +74,10 @@ const MIGRATIONS = [
   ALTER TABLE sessions ADD COLUMN spent TEXT NOT NULL DEFAULT '{"gold":0,"doubloons":0,"ancientCoins":0}';
   ALTER TABLE sessions ADD COLUMN track TEXT;
   `,
+  `
+  -- Hourglass battles fought and won during a session, for each side.
+  ALTER TABLE sessions ADD COLUMN battles TEXT NOT NULL DEFAULT '{"servants":{"battles":0,"wins":0},"guardians":{"battles":0,"wins":0}}';
+  `,
 ];
 
 ensureDirs();

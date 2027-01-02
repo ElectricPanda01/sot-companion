@@ -6,6 +6,7 @@ import { refreshCalendarIfStale } from "./calendar.ts";
 import { refreshCatalogIfStale } from "./catalog.ts";
 import { APP_TOKEN, errorText, HOST, log, OLD_DATA_DIR, PORT } from "./config.ts";
 import { db, isNewDatabase } from "./db.ts";
+import { startNotifying } from "./notify.ts";
 import { importOldData } from "./old-data.ts";
 import { rereadProfile } from "./profile.ts";
 
@@ -31,6 +32,7 @@ const server = serve({ fetch: app.fetch, hostname: HOST, port: PORT }, () => {
   void refreshCatalogIfStale();
   dailyBackup();
   startBrowserSync();
+  startNotifying();
 });
 server.on("error", (e: NodeJS.ErrnoException) => {
   log("server", e.code === "EADDRINUSE" ? `port ${PORT} is already in use; set PORT to another one` : errorText(e));

@@ -1,7 +1,7 @@
 /** What each quick access button opens. */
 import { useSignal } from "@preact/signals";
 import type { ComponentType } from "preact";
-import { EMISSARY, FAST_TRAVEL, GOLD_RUSH, LINKS, pickLoadout } from "../../shared/facts.ts";
+import { EMISSARY, GOLD_RUSH, LINKS, pickLoadout } from "../../shared/facts.ts";
 import { clockTime, countdown, goldRushStatus, goldRushWindows } from "../../shared/time.ts";
 import { type FlyId, fly, now, rushZone, state } from "../store.ts";
 import { day, Out } from "./bits.tsx";
@@ -133,15 +133,6 @@ export const Grades = () => (
 
 const InfoFly = () => (
   <>
-    <h3>Tall Tale Fast Travel</h3>
-    <ul class="lst">
-      {FAST_TRAVEL.map((f) => (
-        <li>
-          <span>{f.region}</span>
-          <span class="mut">{f.tale}</span>
-        </li>
-      ))}
-    </ul>
     <h3>Emissary Value</h3>
     <Grades />
     <h3>Random Weapons</h3>

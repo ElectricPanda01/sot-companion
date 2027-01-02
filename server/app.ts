@@ -20,7 +20,9 @@ import { refreshCatalog } from "./catalog.ts";
 import { APP_TOKEN, BACKUP_DIR, BROWSER, CLIENT_DIR, errorText, EXTENSION_DIR, log, MAX_UPLOAD, MEDIA_DIR, OVERLAY_DIR, TIME_ZONE } from "./config.ts";
 import { all, get, readKv, run, tx, writeKv } from "./db.ts";
 import { heartbeat, helperStatus, requestSync } from "./helper.ts";
+import { saveDevice, sendTest } from "./notify.ts";
 import { downloadOverlay, OverlayError, overlayProgram, startOverlay } from "./overlay.ts";
+import { publicKey } from "./push.ts";
 import { importProfile, ImportError, readCompanies, readItem, readItems, readPins, readProfile } from "./profile.ts";
 import { activeSession, addMedia, deleteMedia, deleteSession, endSession, patchSession, readSessions, SessionError, startSession } from "./sessions.ts";
 import { patchSettings, readSettings } from "./settings.ts";
@@ -354,6 +356,17 @@ app.post("/api/overlay/start", (c) => {
   return ok(c);
 });
 
+app.get("/api/push", (c) => c.json({ key: publicKey() }));
+app.put("/api/push", async (c) => {
+  if (!saveDevice(await body(c))) throw new HTTPException(400, { message: "This browser's notifications aren't supported." });
+  return ok(c);
+});
+app.post("/api/push/test", async (c) => {
+  const result = await sendTest((await body(c)).endpoint);
+  if (result !== "sent") throw new HTTPException(502, { message: result === "gone" ? "This device isn't signed up anymore. Switch a notification off and on again." : "The notification couldn't be sent. Check that the companion can reach the internet." });
+  return ok(c);
+});
+
 app.get("/api/backup", (c) => {
   const file = path.join(BACKUP_DIR, "download.db");
   backupTo(file);
@@ -375,6 +388,11 @@ app.all("/media/*", (c) => c.notFound());
 app.use("/assets/*", compress(), async (c, next) => {
   await next();
   if (c.res.ok) c.header("Cache-Control", "public, max-age=31536000, immutable");
+});
+// Checked every time, so an update isn't held back by an old copy.
+app.use("/sw.js", async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-cache");
 });
 // The bookmarklet opens this address; the same page then shows the receiving screen.
 app.get("/receive", serveStatic({ root: CLIENT_DIR, path: "index.html" }));

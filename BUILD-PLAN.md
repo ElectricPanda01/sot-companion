@@ -23,3 +23,8 @@ The design was approved and built. This records what was decided and why.
 - One clean font throughout. Game-style numerals (drawn for this app) only for levels and distinctions on emblems.
 - Title case for all app text. Commendation descriptions from the game and the user's own notes stay as written.
 - Gold Rush stays small: a countdown and one marked hour.
+- Overlay: blocks snap to eight spots (corners and the middle of each side), which can be shifted, or have a place of their own in percent of the screen. Money is mirrored on the right. The middle is left for the crosshair.
+- Overlay presets: Adventure and Hourglass are always there, plus up to 5 of the player's own. Blocks, look, crosshair and one hotkey belong to a preset; the other hotkeys are shared.
+- Presets are arranged in a pop-up in Settings with a true-to-size picture of the screen, which saves all at once. The window on the overlay itself saves as you go. Both use the parts in `src/overlay-parts.tsx`.
+- Hourglass results count per session, from the totals in each sync. The game doesn't report single battles.
+- Notifications are chosen per device and need HTTPS with a valid certificate. They are sent by the companion itself, without another service to sign up for.

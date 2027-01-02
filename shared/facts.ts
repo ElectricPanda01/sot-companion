@@ -24,15 +24,6 @@ export const FOODS_SOURCE = `${WIKI}/Cooked`;
 export const EMISSARY = [1, 1.33, 1.67, 2, 2.5];
 export const EMISSARY_SOURCE = `${WIKI}/Emissary`;
 
-export const FAST_TRAVEL = [
-  { region: "North West", tale: "Wild Rose", to: "Shores of Plenty, Sanctuary Outpost" },
-  { region: "North East", tale: "Fate of the Morningstar", to: "The Wilds, Dagger Tooth and Galleon's Grave" },
-  { region: "South West", tale: "Art of the Trickster", to: "Plunder Outpost and Discovery Ridge" },
-  { region: "South East", tale: "Legendary Storyteller", to: "Ancient Spire Outpost and Devil's Ridge" },
-  { region: "Centre", tale: "Stars of a Thief", to: "Ancient Isles, Middle of the Map" },
-  { region: "The Devil's Roar", tale: "Heart of Fire", to: "Morrow's Peak Outpost" },
-];
-
 export const WEAPONS = ["Eye of Reach", "Flintlock", "Blunderbuss", "Cutlass", "Throwing Knives", "Double-Barrel Pistol", "Blowpipe", "Grapple Gun"];
 
 /** Two different weapons, every pair equally likely. */

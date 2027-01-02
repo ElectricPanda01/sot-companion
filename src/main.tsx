@@ -11,6 +11,7 @@ import { Pirate } from "./pages/pirate.tsx";
 import { Sessions } from "./pages/sessions.tsx";
 import { Settings, Setup } from "./pages/settings.tsx";
 import { Login, Receive } from "./pages/sync.tsx";
+import { keepSubscribed } from "./notify.ts";
 import { Overlay, overlaid } from "./overlay.tsx";
 import { Timers } from "./pages/timers.tsx";
 import { connect, needsLogin, offline, question, phone, route, settings, state, toast } from "./store.ts";
@@ -58,6 +59,7 @@ function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);
   }, [theme, phone.value]);
   if (overlaid) return <Overlay />;
+  useEffect(() => void (state.value && keepSubscribed()), [!!state.value]);
   const page = route.value.page in VIEWS ? (route.value.page as keyof typeof VIEWS) : "dashboard";
   useEffect(() => void (document.title = receiving ? "Sync Your Pirate" : `${PAGES[page]}, Sea of Thieves Companion`), [page]);
 

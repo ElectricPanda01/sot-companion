@@ -1,4 +1,4 @@
-import { CHECKED, EMISSARY_SOURCE, FAST_TRAVEL, FOODS, FOODS_SOURCE, GOLD_RUSH, LINKS } from "../../shared/facts.ts";
+import { CHECKED, EMISSARY_SOURCE, FOODS, FOODS_SOURCE, GOLD_RUSH, LINKS } from "../../shared/facts.ts";
 import { ledgerReset, stopwatchText, ZONES } from "../../shared/time.ts";
 import { now, saveSettings, settings, state } from "../store.ts";
 import { day, Out, Panel } from "../ui/bits.tsx";
@@ -32,27 +32,6 @@ export function Handbook() {
     <>
       <h1>Handbook</h1>
       <div class="book">
-        <Panel title="Tall Tale Fast Travel">
-          <p class="mut">Vote on a Tall Tale at your ship's quest table and choose Dive to Location. Your ship surfaces near where the tale starts.</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Region</th>
-                <th>Tall Tale</th>
-                <th>You surface near</th>
-              </tr>
-            </thead>
-            <tbody>
-              {FAST_TRAVEL.map((f) => (
-                <tr>
-                  <td>{f.region}</td>
-                  <td>{f.tale}</td>
-                  <td>{f.to}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
         <Panel title="Cooking Times">
           <table>
             <thead>

@@ -1,4 +1,5 @@
 import { useSignal } from "@preact/signals";
+import { bothSides, wonAndLost } from "../../shared/battles.ts";
 import { companyById } from "../../shared/companies.ts";
 import { duration } from "../../shared/time.ts";
 import type { Session } from "../../shared/types.ts";
@@ -58,6 +59,7 @@ function Voyage({ s, best, first, onFix }: { s: Session; best: number; first?: s
   const at = new Date(s.startedAt);
   const long = s.minutes >= TOO_LONG;
   const fair = counted(s);
+  const fought = bothSides(s.battles);
   return (
     <li style={{ "--p": `${fair ? Math.min(100, Math.max(0, (rate(s) / best) * 100)) : 0}%` }}>
       <span class="date">
@@ -74,6 +76,11 @@ function Voyage({ s, best, first, onFix }: { s: Session; best: number; first?: s
             {duration(s.minutes)}
             <span class="played"> played</span>
           </span>
+          {fought.battles > 0 && (
+            <small class="tag" title={`Hourglass: ${fought.percent}% won`}>
+              {wonAndLost(fought)}
+            </small>
+          )}
           {first && <small class="tag">{first}</small>}
           {fair && rate(s) === best && <small class="tag best">Best rate</small>}
         </span>

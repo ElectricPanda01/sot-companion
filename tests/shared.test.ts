@@ -172,11 +172,12 @@ test("distinctions are 100 levels each and stop at five", () => {
 });
 
 test("shared sessions say what was spent and leave out what isn't ticked", () => {
-  const s: Session = { id: 1, startedAt: "2026-03-10T17:30:00Z", endedAt: "2026-03-10T19:30:00Z", minutes: 120, notes: "Secret", excluded: false, edited: false, gold: 500, doubloons: 0, ancientCoins: 0, spent: { gold: 1200, doubloons: 0, ancientCoins: 0 }, levels: [{ company: "gold-hoarders", gained: 2, level: 12 }], unlocks: [], media: [] };
-  const text = shareText(s, "plain", { money: true, levels: true, unlocks: true, notes: false });
+  const s: Session = { id: 1, startedAt: "2026-03-10T17:30:00Z", endedAt: "2026-03-10T19:30:00Z", minutes: 120, notes: "Secret", excluded: false, edited: false, gold: 500, doubloons: 0, ancientCoins: 0, spent: { gold: 1200, doubloons: 0, ancientCoins: 0 }, levels: [{ company: "gold-hoarders", gained: 2, level: 12 }], unlocks: [], battles: { servants: { battles: 5, wins: 4 }, guardians: { battles: 2, wins: 1 } }, media: [] };
+  const text = shareText(s, "plain", { money: true, battles: true, levels: true, unlocks: true, notes: false });
   assert.match(text, /\+500/);
   assert.match(text, /Spent 1,200 gold/);
   assert.match(text, /Gold Hoarders \+2/);
+  assert.match(text, /Hourglass: 5 won, 2 lost \(71%\)/);
   assert.doesNotMatch(text, /Secret/);
 });
 

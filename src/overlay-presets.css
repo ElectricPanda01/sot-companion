@@ -1,0 +1,60 @@
+/* The preset editor. Its picture uses the overlay's own styles, drawn smaller. */
+dialog.presets { width: min(1480px, calc(100vw - 48px)); max-height: calc(100dvh - 32px); background: var(--sea); }
+.presets > header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: var(--shoal); border-bottom: 1px solid var(--contour); }
+.presets > header h2 { font-size: 20px; }
+.pe-cols { display: grid; grid-template-columns: 190px minmax(0, 1fr) 280px; }
+.pe-cols > nav { display: grid; align-content: start; gap: 6px; padding: 18px 16px; border-right: 1px solid var(--line); }
+.pe-cols > nav small { font-size: 13px; color: var(--ink-2); }
+.pe-cols > nav .btn { margin-top: 8px; }
+.pe-one { display: grid; gap: 1px; padding: 9px 12px; text-align: left; color: var(--ink); background: none; border: 1px solid transparent; border-radius: 2px; }
+.pe-one:hover, .pe-one.on { background: var(--shoal); }
+.pe-one.on { border-color: var(--buff); }
+.pe-one b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.pe-cols > nav .pe-now { color: var(--good); }
+
+.pe-mid { padding: 18px; min-width: 0; }
+.pe-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.pe-top label { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14px; }
+.pe-top .btns { margin-left: auto; }
+.pe-own { display: flex; align-items: center; gap: 7px; }
+.pe-own .fld { width: 84px; padding: 6px 9px; }
+.pe-hold { display: grid; justify-items: center; }
+.pe-hold:fullscreen { align-content: center; background: #000; }
+.pe-view { position: relative; overflow: hidden; outline: 1px solid var(--contour); border-radius: 2px; user-select: none; background: linear-gradient(#5fa9cf 0, #a9d6e2 42%, #e5ecd6 55%, #1f7f8c 55.2%, #0d5566 75%, #083c4d); }
+.pe-view.night { background: linear-gradient(#060c1c 0, #12233d 42%, #2a4257 55%, #0b2533 55.2%, #071a26 75%, #04101a); }
+.pe-view .over { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; pointer-events: none; }
+.pe-view .piece, .pe-view .aimed { pointer-events: auto; cursor: grab; touch-action: none; }
+.pe-view .picked .plate { border-color: var(--buff); box-shadow: 0 0 0 2px var(--buff); }
+.pe-view .aimed.picked { outline: 3px dashed var(--buff); outline-offset: 10px; }
+.pe-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 54px; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--contour); border-radius: 2px; }
+.pe-tray.near { border: 1px solid var(--buff); }
+.pe-tray b { font-weight: 600; margin-right: 4px; }
+.pe-chip { padding: 4px 11px; color: var(--ink); background: var(--shoal); border: 1px solid var(--contour); border-radius: 2px; font-size: 14px; cursor: grab; touch-action: none; }
+.pe-chip:hover { border-color: var(--buff); }
+
+/* The same fields as on the overlay, in a narrow column. */
+.pe-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; padding: 18px; border-left: 1px solid var(--line); }
+.pe-side h3 { margin: 0 0 4px; font-size: 17px; }
+.pe-side .mut { font-size: 14px; padding: 6px 0; }
+.pe-side .opt { flex-wrap: wrap; gap: 7px 12px; }
+.pe-side .opt > b, .pe-side .opt > span:first-child { flex: 1; min-width: 90px; }
+.pe-side .slide { flex: 1 1 100%; min-width: 0; }
+.pe-side .pickone, .pe-side .hotkey { width: 138px; }
+.pe-side .slide input { flex: 1; min-width: 0; width: auto; }
+.pe-side label.opt .fld { flex: 1 1 100%; }
+.pe-side .styles { grid-template-columns: repeat(4, 1fr); margin: 6px 0; }
+.pe-side .styles button { padding: 11px 0; }
+.pe-side .styles span { display: none; }
+.pe-side .colors { gap: 7px; }
+.pe-side .colors button { width: 24px; height: 24px; }
+.pe-side > .btns { margin-top: 14px; }
+
+@media (max-width: 1100px) {
+  dialog.presets { width: 100vw; height: 100dvh; max-height: none; border: 0; }
+  .pe-cols { grid-template-columns: minmax(0, 1fr); }
+  .pe-cols > nav { display: flex; align-items: center; overflow-x: auto; padding: 12px; border: 0; border-bottom: 1px solid var(--line); }
+  .pe-cols > nav > * { flex: none; }
+  .pe-cols > nav .btn { margin: 0; }
+  .pe-mid { padding: 14px; }
+  .pe-side { border: 0; border-top: 1px solid var(--line); }
+}

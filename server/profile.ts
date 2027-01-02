@@ -5,6 +5,7 @@ import type { Company, GradeStep, Item, ItemDetail, Profile } from "../shared/ty
 import { publish } from "./bus.ts";
 import { log } from "./config.ts";
 import { all, get, readKv, run, tx, writeKv } from "./db.ts";
+import { commendationsFinished } from "./notify.ts";
 import { type BuiltItem, buildItems, type CatalogRow } from "./items.ts";
 import { PARSER_VERSION, type ParsedProfile, parseProfile, profileProblem, unwrap } from "./profile-parse.ts";
 import { addLifetimeGold, onProfileImported } from "./sessions.ts";
@@ -43,6 +44,8 @@ export async function importProfile(payload: unknown, source: string, syncedAt =
   if (samePirate && after < before / 2) throw new ImportError(`This export lists only ${after} commendations and the last one had ${before}. Kept the last one.`);
 
   const body = await promisify(gzip)(JSON.stringify(raw));
+  const finished = () => all<{ id: string; name: string }>("SELECT id, name FROM items WHERE completed = 1 AND kind = 'commendation'");
+  const had = samePirate ? new Set(finished().map((i) => i.id)) : null;
   tx(() => {
     run("INSERT INTO raw_profile (id, synced_at, source, body) VALUES (1, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET synced_at = excluded.synced_at, source = excluded.source, body = excluded.body", syncedAt, source, body);
     writeDerived(parsed);
@@ -50,6 +53,7 @@ export async function importProfile(payload: unknown, source: string, syncedAt =
   });
   log("import", `${parsed.items.length} items from ${source}`);
   publish("state", "items", "sessions");
+  if (had) commendationsFinished(finished().filter((i) => !had.has(i.id)));
   return parsed;
 }
 

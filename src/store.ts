@@ -1,5 +1,6 @@
 /** App state, kept in signals. The server is the source of truth and pushes a topic name when something changes. */
 import { computed, signal } from "@preact/signals";
+import { changeOverlay, type OverlayChange } from "../shared/overlay.ts";
 import { NO_TIMERS, type TimerAction, type Timers } from "../shared/timers.ts";
 import type { AppState, EventLog, Item, Session, Settings, Topic } from "../shared/types.ts";
 
@@ -221,10 +222,10 @@ export const settings = computed<Settings | null>(() => state.value?.settings ??
 /** Time zone for Gold Rush hours: TZ on the server if it is set, otherwise the one picked in Settings. */
 export const rushZone = computed(() => state.value?.zone ?? settings.value?.goldRushZone ?? "local");
 /** Shows the change at once, then saves it. A failed save goes back to what the server has. */
-export async function saveSettings(patch: Omit<Partial<Settings>, "layout" | "overlay"> & { layout?: Partial<Settings["layout"]>; overlay?: Partial<Settings["overlay"]> }) {
+export async function saveSettings(patch: Omit<Partial<Settings>, "layout" | "overlay"> & { layout?: Partial<Settings["layout"]>; overlay?: OverlayChange }) {
   const s = state.peek();
   if (!s) return false;
-  state.value = { ...s, settings: { ...s.settings, ...patch, layout: { ...s.settings.layout, ...patch.layout }, overlay: { ...s.settings.overlay, ...patch.overlay } } };
+  state.value = { ...s, settings: { ...s.settings, ...patch, layout: { ...s.settings.layout, ...patch.layout }, overlay: patch.overlay ? changeOverlay(s.settings.overlay, patch.overlay) : s.settings.overlay } };
   const ok = await act(api("PATCH", "/settings", patch));
   if (!ok) quiet(loadState());
   return ok;
