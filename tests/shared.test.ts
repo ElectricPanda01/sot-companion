@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { companyStanding } from "../shared/companies.ts";
 import { pickLoadout, WEAPONS } from "../shared/facts.ts";
 import { type Filter, filterItems, groupsOf } from "../shared/filter.ts";
-import { type Block, BLOCKS, changeBlock, cleanLayout, COLUMNS, DEFAULT_LAYOUT, movePhone, nudge, phoneFromDesktop, setHidden } from "../shared/layout.ts";
+import { type Block, BLOCKS, changeBlock, cleanLayout, COLUMNS, DEFAULT_LAYOUT, moveItem, nudge, phoneFromDesktop, setHidden } from "../shared/layout.ts";
 import { monthWeeks } from "../shared/month.ts";
 import { floorPercent, gradeSegments, progressOf } from "../shared/progress.ts";
 import { shareText } from "../shared/share.ts";
@@ -82,8 +82,8 @@ test("phone order follows the desktop, hidden blocks last", () => {
   const phone = phoneFromDesktop(setHidden(D, "hourglass", true));
   assert.equal(phone[0].id, "companies");
   assert.deepEqual(phone.at(-1), { id: "hourglass", hidden: true });
-  assert.equal(movePhone(phone, "notes", 0)[0].id, "notes");
-  assert.equal(movePhone(phone, "notes", 99).at(-1)!.id, "notes");
+  assert.equal(moveItem(phone, "notes", 0)[0].id, "notes");
+  assert.equal(moveItem(phone, "notes", 99).at(-1)!.id, "notes");
 });
 
 test("a damaged layout is repaired", () => {

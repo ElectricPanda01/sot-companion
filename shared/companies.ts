@@ -35,6 +35,15 @@ const byKey = new Map(COMPANIES.filter((c) => c.key).map((c) => [c.key, c]));
 export const companyById = (id: string): CompanyInfo => byId.get(id) ?? byId.get("general")!;
 export const companyByKey = (key: string): CompanyInfo | undefined => byKey.get(key);
 
+/** The trading companies with an emblem on the Dashboard, without the two Hourglass sides. */
+export const RANKED = COMPANIES.filter((c) => c.levelled && !c.hourglass).map((c) => c.id);
+
+/** In the player's own order. Without one, finished companies go last, so what's still being worked on comes first. */
+export function sortCompanies<T extends { id: string; level: number; progress: number }>(list: T[], order: string[]): T[] {
+  const place = (c: T) => (order.length ? (order.indexOf(c.id) + 1 || 99) : Number(companyStanding(c).maxed));
+  return [...list].sort((a, b) => place(a) - place(b));
+}
+
 /** Company levels run to 100 per distinction, five distinctions, then stop at 501. Hourglass allegiances run to 1,000. */
 export function companyStanding(c: { id: string; level: number; progress: number }) {
   const hourglass = !!companyById(c.id).hourglass;

@@ -89,10 +89,11 @@ export function phoneFromDesktop(desktop: Block[]): PhoneBlock[] {
   return [...desktop].sort((a, b) => Number(a.hidden) - Number(b.hidden) || byPlace(a, b)).map(({ id, hidden }) => ({ id, hidden }));
 }
 
-export function movePhone(blocks: PhoneBlock[], id: BlockId, to: number): PhoneBlock[] {
-  const from = blocks.findIndex((b) => b.id === id);
-  if (from < 0) return blocks;
-  const out = [...blocks];
+/** Puts one entry of a list at another place. */
+export function moveItem<T extends { id: string }>(list: T[], id: string, to: number): T[] {
+  const from = list.findIndex((b) => b.id === id);
+  if (from < 0) return list;
+  const out = [...list];
   const [b] = out.splice(from, 1);
   out.splice(clamp(to, 0, out.length), 0, b);
   return out;

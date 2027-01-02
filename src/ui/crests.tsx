@@ -69,6 +69,19 @@ interface Look {
   art: ComponentChildren;
   /** Shown instead of the level once it can't rise any further. */
   symbol: ComponentChildren;
+  /** What the symbol covers: left, top, right, bottom. With it, symbols of finished companies get one size and place. */
+  box?: [number, number, number, number];
+}
+/** Bounds of a company mark, whose picture has clear space around it. */
+const markBox = (x: number, y: number, size: number, [l, t, r, b]: number[]): Look["box"] => [x + (l - 0.5) * size, y + (t - 0.5) * size, x + (r - 0.5) * size, y + (b - 0.5) * size];
+
+const SYMBOL = { height: 116, width: 146, up: 10 };
+/** Scales a symbol to the shared height and centers it, a little above the middle to clear the ribbon. */
+function Symbol({ look: { at, symbol, box } }: { look: Look }) {
+  if (!box) return <>{symbol}</>;
+  const [l, t, r, b] = box;
+  const k = Math.min(SYMBOL.height / (b - t), SYMBOL.width / (r - l));
+  return <g transform={`translate(${at[0]} ${at[1] - SYMBOL.up}) scale(${k}) translate(${-(l + r) / 2} ${-(t + b) / 2})`}>{symbol}</g>;
 }
 
 /** Leaves of the Hunter's Call wreath: two strands twisting up the left side. */
@@ -112,6 +125,7 @@ const LOOKS: Record<string, Look> = {
         <Bone from={[220, 198]} to={[320, 300]} fat={13} fill="#f0bf30" line="#1c1a22" />
       </>
     ),
+    box: [209, 187, 331, 311],
   },
   "gold-hoarders": {
     at: [278, 254],
@@ -143,6 +157,7 @@ const LOOKS: Record<string, Look> = {
         <path d="M218 294H344V302H218Z" />
       </g>
     ),
+    box: [208, 186, 354, 302],
   },
   "merchant-alliance": {
     at: [284, 234],
@@ -166,6 +181,7 @@ const LOOKS: Record<string, Look> = {
       </>
     ),
     symbol: <Mark id="merchant-alliance" x={284} y={222} size={170} />,
+    box: markBox(284, 222, 170, [0.147, 0.013, 0.85, 0.984]),
   },
   "order-of-souls": {
     at: [272, 233],
@@ -197,12 +213,12 @@ const LOOKS: Record<string, Look> = {
     ),
     symbol: (
       <path
-        transform="translate(0 16)"
         fill-rule="evenodd"
         d="M272 142 308 148 322 172 319 204 310 216 300 220 302 240 290 250 281 244 272 254 262 244 253 250 241 240 244 220 233 216 224 204 222 172 236 148ZM236 190 260 186 264 204 248 214 236 206ZM308 190 284 186 280 204 296 214 308 206ZM272 210 280 226H264ZM284 142 280 166 288 180 284 166 292 144Z"
         fill="#22e3bb"
       />
     ),
+    box: [222, 142, 322, 254],
   },
   "hunters-call": {
     at: [278, 232],
@@ -227,6 +243,7 @@ const LOOKS: Record<string, Look> = {
       </>
     ),
     symbol: <Mark id="hunters-call" x={278} y={222} size={170} />,
+    box: markBox(278, 222, 170, [0.013, 0.037, 0.988, 0.963]),
   },
   "athenas-fortune": {
     at: [278, 238],
@@ -246,6 +263,7 @@ const LOOKS: Record<string, Look> = {
       </>
     ),
     symbol: <Mark id="athenas-fortune" x={278} y={232} size={170} />,
+    box: markBox(278, 232, 170, [0.041, 0.013, 0.959, 0.988]),
   },
   "servants-of-the-flame": {
     at: [283, 259],
@@ -334,7 +352,7 @@ export function CompanyCrest({ id, level, distinction, progress, maxed }: { id: 
   return (
     <Frame look={maxed ? { ...l, dim: l.full ?? l.rim } : l} progress={maxed ? 0 : progress} label={label} class={maxed ? "maxed" : ""}>
       {l.art}
-      {maxed ? l.symbol : <Digits value={level} x={x} y={y} height={height} most={196} fill={CREAM} />}
+      {maxed ? <Symbol look={l} /> : <Digits value={level} x={x} y={y} height={height} most={196} fill={CREAM} />}
       {distinction > 0 && l.ribbon && <Ribbon {...l.ribbon} x={l.at[0]} line={l.edge} value={distinction} />}
     </Frame>
   );

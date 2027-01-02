@@ -152,17 +152,19 @@ function Header() {
   const helper = state.value?.helper;
   const busy = helper?.connected && helper.state === "syncing";
   const onSync = () => (helper?.connected ? requestSync() : (syncDialog.value = true));
-  const label = offline.value ? "Offline" : busy ? "Syncing" : p ? `Synced ${ago(p.syncedAt, now.value)}` : "Not synced yet";
+  const last = !offline.value && !busy && p ? ago(p.syncedAt, now.value) : "";
+  const label = last ? `Synced ${last}` : offline.value ? "Offline" : busy ? "Syncing" : "Not synced yet";
   return (
     <header class="top">
       <div class="bar1">
       <div class="who">
         <b>{p?.name ?? "No pirate yet"}</b>
         {p?.title && <span class="mut">{p.title}</span>}
+        <span class="mut when" aria-hidden="true">{label}</span>
       </div>
       {p && (
         <div class="purse num">
-          {([["gold.svg", "Gold", p.gold], ["doubloons.png", "Doubloons", p.doubloons], ["ancient-coins.png", "Ancient Coins", p.ancientCoins]] as const).map(([src, alt, v]) => (
+          {([["gold.svg", "Gold", p.gold], ["doubloons.svg", "Doubloons", p.doubloons], ["ancient-coins.svg", "Ancient Coins", p.ancientCoins]] as const).map(([src, alt, v]) => (
             <span class="coin" title={`${n(v)} ${alt}`}>
               <img alt={alt} src={`/currency/${src}`} />
               <span class="all">{n(v)}</span>
@@ -173,9 +175,18 @@ function Header() {
           ))}
         </div>
       )}
-      <button class={`sync ${offline.value ? "bad" : ""} ${busy ? "busy" : ""}`} title={`${label}. Sync now`} onClick={onSync}>
+      <button class={`sync ${offline.value ? "bad" : ""} ${busy ? "busy" : ""}`} title={`${label}. Sync now`} aria-label={`${label}. Sync now`} onClick={onSync}>
         <Icon name="sync" />
-        <span>{label}</span>
+        <span>
+          {last ? (
+            <>
+              <i>Synced </i>
+              {last}
+            </>
+          ) : (
+            label
+          )}
+        </span>
       </button>
       {route.value.page === "dashboard" && !phone.value && (
         <button class={`ib ${editing.value ? "on" : ""}`} title="Edit layout" aria-label="Edit layout" aria-pressed={editing.value} onClick={() => (editing.value = !editing.value)}>

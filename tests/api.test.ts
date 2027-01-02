@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { sortCompanies } from "../shared/companies.ts";
 import { pirate } from "./pirate.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sot-api-"));
@@ -115,6 +116,19 @@ test("media is stored, served and removed with its session", async () => {
   await call("DELETE", `/sessions/${s.id}`);
   assert.ok(!fs.existsSync(file));
   assert.deepEqual((await call("GET", "/sessions")).body, []);
+});
+
+test("companies keep the player's own order", async () => {
+  assert.deepEqual((await state()).settings.companyOrder, []);
+  await call("PATCH", "/settings", { companyOrder: ["hunters-call", "nonsense", "gold-hoarders", "hunters-call", "servants-of-the-flame"] });
+  const { companyOrder } = (await state()).settings;
+  assert.deepEqual(companyOrder, ["hunters-call", "gold-hoarders"]);
+  const c = (id: string, level: number) => ({ id, level, progress: 0 });
+  const list = [c("gold-hoarders", 501), c("merchant-alliance", 40), c("hunters-call", 80)];
+  const ids = (order: string[]) => sortCompanies(list, order).map((v) => v.id);
+  assert.deepEqual(ids(companyOrder), ["hunters-call", "gold-hoarders", "merchant-alliance"]);
+  assert.deepEqual(ids([]), ["merchant-alliance", "hunters-call", "gold-hoarders"]);
+  await call("PATCH", "/settings", { companyOrder: [] });
 });
 
 test("desktop and phone layouts are saved separately", async () => {

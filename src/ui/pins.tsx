@@ -1,18 +1,13 @@
 /** Pinned commendations on the Dashboard. Drag a row, or use the arrow keys on its handle, to put them in any order. */
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
+import { moveItem } from "../../shared/layout.ts";
 import { progressOf } from "../../shared/progress.ts";
 import type { Item } from "../../shared/types.ts";
 import { orderPins, route, state } from "../store.ts";
 import { About, CompanyTag, companyColor, Dialog, ItemBar } from "./bits.tsx";
 import { Detail } from "./detail.tsx";
 import { Icon } from "./icons.tsx";
-
-const moved = (list: Item[], id: string, to: number) => {
-  const out = list.filter((i) => i.id !== id);
-  out.splice(Math.min(out.length, Math.max(0, to)), 0, list.find((i) => i.id === id)!);
-  return out;
-};
 
 export function Pinned() {
   const draft = useSignal<Item[] | null>(null);
@@ -54,7 +49,7 @@ export function Pinned() {
       (m) => {
         const t = top();
         const far = places.map((p) => Math.hypot((p.x - (m.clientX - t.left)) / 3, p.y - (m.clientY - t.top)));
-        draft.value = moved(start, id, far.indexOf(Math.min(...far)));
+        draft.value = moveItem(start, id, far.indexOf(Math.min(...far)));
         box.current?.querySelector(".drag")?.scrollIntoView({ block: "nearest" });
       },
       on,
@@ -68,7 +63,7 @@ export function Pinned() {
     if (!step) return;
     e.preventDefault();
     const handle = e.currentTarget as HTMLElement;
-    void orderPins(moved(pins, id, at + step));
+    void orderPins(moveItem(pins, id, at + step));
     requestAnimationFrame(() => handle.focus());
   };
 

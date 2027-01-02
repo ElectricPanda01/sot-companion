@@ -1,3 +1,4 @@
+import { RANKED } from "../shared/companies.ts";
 import { cleanLayout, DEFAULT_LAYOUT } from "../shared/layout.ts";
 import { THEMES } from "../shared/themes.ts";
 import { ZONES } from "../shared/time.ts";
@@ -13,6 +14,7 @@ export const DEFAULTS: Settings = {
   mute: false,
   quickAccess: true,
   layout: DEFAULT_LAYOUT,
+  companyOrder: [],
   ledger: { status: "open", kinds: ["commendation"], sort: "closest" },
 };
 
@@ -30,6 +32,7 @@ export function patchSettings(patch: any): Settings {
   bool("mute");
   bool("quickAccess");
   if (patch?.layout && typeof patch.layout === "object") s.layout = cleanLayout({ ...s.layout, ...patch.layout });
+  if (Array.isArray(patch?.companyOrder)) s.companyOrder = RANKED.filter((id) => patch.companyOrder.includes(id)).sort((a, b) => patch.companyOrder.indexOf(a) - patch.companyOrder.indexOf(b));
   if (THEMES.some((t) => t.id === patch?.theme)) s.theme = patch.theme;
   if (ZONES.some((z) => z.value === patch?.goldRushZone)) s.goldRushZone = patch.goldRushZone;
   if (Number.isFinite(patch?.syncMinutes)) s.syncMinutes = Math.min(1440, Math.max(1, Math.round(patch.syncMinutes)));

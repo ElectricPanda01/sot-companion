@@ -98,6 +98,7 @@ select option, select optgroup { background: var(--deep); color: var(--ink); }
 .who b { display: block; font-size: 19px; font-weight: 650; line-height: 1.2; }
 .who b, .who .mut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who .mut { display: block; }
+.who .when { display: none; }
 .purse { display: flex; gap: 20px; padding-left: 24px; border-left: 1px solid var(--contour); }
 .coin { display: flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; }
 .coin img { width: 22px; height: 22px; object-fit: contain; flex: none; }
@@ -106,6 +107,7 @@ select option, select optgroup { background: var(--deep); color: var(--ink); }
 .sync:hover { color: var(--ink); }
 .sync.bad { color: var(--bad); }
 .sync.busy svg { animation: turn 1.2s linear infinite; }
+.sync i { font-style: normal; }
 @keyframes turn { to { transform: rotate(1turn); } }
 .sesh { display: flex; align-items: center; gap: 20px; padding-left: 24px; border-left: 1px solid var(--contour); }
 .sesh b { display: block; font-size: 19px; line-height: 1.2; white-space: nowrap; }
@@ -164,6 +166,20 @@ select option, select optgroup { background: var(--deep); color: var(--ink); }
 .hidebtn { top: 5px; right: 8px; padding: 5px; display: grid; background: var(--shoal); }
 .size { right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--buff) 50%); }
 
+.orderbtn { position: absolute; top: 5px; right: 46px; padding: 2px 10px; font-size: 14px; }
+
+/* A list to put in order. Row height is also in ui/sort.tsx. */
+.order { list-style: none; padding: 0; margin: 14px 0; }
+.order li { display: flex; align-items: center; gap: 4px; height: 52px; margin-bottom: 8px; padding: 0 10px 0 2px; background: var(--deep); border: 1px solid var(--contour); }
+.order li b { flex: 1; font-weight: 600; }
+.order li .em { margin-right: 8px; }
+.order li.off b { color: var(--ink-2); text-decoration: line-through; }
+.order li.drag { border-color: var(--buff); background: var(--shoal); }
+.order .grip { touch-action: none; cursor: grab; padding: 12px 8px; }
+.order .btn { padding: 5px 10px; }
+
+.order-of { margin-top: 32px; }
+
 /* Emblems */
 .crest { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
 .crest .pale { filter: grayscale(0.8) brightness(1.6) sepia(0.15); }
@@ -176,6 +192,22 @@ select option, select optgroup { background: var(--deep); color: var(--ink); }
 .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .duel .rank .crest { width: 92px; margin-bottom: 6px; }
 .b-hourglass .in { padding-block: 12px 10px; }
+/* In the Dashboard grid emblems grow and shrink with their block. The drawing keeps its shape in whatever height is left. */
+.hold .ranks, .hold .duel { height: 100%; align-content: safe center; row-gap: 0; grid-auto-rows: minmax(var(--least, 84px), max-content) auto auto; }
+.hold .duel { --least: 0px; }
+.hold .rank { display: grid; grid-row: span 3; grid-template-rows: subgrid; place-items: start center; }
+.hold .rank .crest { width: 100%; max-height: 100%; margin: 0; }
+.hold .rank strong { padding-top: 8px; }
+@container (min-width: 175px) { .hold .duel small { white-space: nowrap; } }
+@container (max-width: 599px) { .hold .ranks small { padding-bottom: 14px; } }
+.hold .b-hourglass .in { container-type: size; }
+@container (max-height: 104px) {
+  .hold .duel { grid-auto-rows: 100%; }
+  .hold .duel .rank { grid-row: auto; grid-template: 1fr auto auto 1fr / auto auto; justify-content: center; place-items: center start; column-gap: 12px; text-align: left; }
+  .hold .duel .rank .crest { grid-row: 1 / -1; width: auto; height: 100cqh; }
+  .hold .duel .rank strong { grid-row: 2; padding: 0; }
+  .hold .duel .rank small { grid-row: 3; }
+}
 @container (min-width: 600px) { .ranks { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @container (max-width: 290px) { .rush .lbl { display: none; } .hrs span:nth-child(even) { display: none; } }
 
@@ -496,12 +528,13 @@ dialog::backdrop { background: var(--veil); }
 /* The header gives things up by its own width, which also depends on the sidebar: first labels, then exact sums. */
 @media (min-width: 861px) {
   .top { container: top / inline-size; }
-  @container top (max-width: 1450px) { .sync span { display: none; } }
+  @container top (max-width: 1450px) { .sync i { display: none; } }
+  @container top (max-width: 1250px) { .sync span, .who .mut { display: none; } .who .when { display: block; } }
   @container top (max-width: 1320px) { .stop span { display: none; } .stop { padding: 7px 9px; } .bar1 { gap: 20px; } .purse, .sesh { padding-left: 20px; } .purse { gap: 16px; } .sesh { gap: 16px; } }
   @container top (max-width: 1190px) { .coin .all { display: none; } .coin .brief { display: inline; } }
   @container top (max-width: 1080px) { .earned { display: none; } }
   @container top (max-width: 1040px) { .bar1 { gap: 14px; } .purse, .sesh { padding-left: 14px; gap: 12px; } .coin { font-size: 16px; gap: 6px; } .quick { gap: 5px; } .quick button > span { width: 38px; height: 38px; } .sesh .btn:not(.stop) span { display: none; } }
-  @container top (max-width: 850px) { .who .mut, .coin:last-child { display: none; } }
+  @container top (max-width: 850px) { .coin:last-child { display: none; } }
   @container top (max-width: 740px) { .purse { display: none; } }
 }
 /* Smaller desktops */
@@ -510,6 +543,7 @@ dialog::backdrop { background: var(--veil); }
 @media (max-width: 1100px) { .timers { grid-template-columns: minmax(0, 1fr); } .kitchen { grid-column: auto; } .burner .face { width: 112px; } }
 
 /* Phones and small tablets. The same width is in store.ts. */
+@media (max-width: 374px) { .coin .all { display: none; } .coin .brief { display: inline; } }
 @media (max-width: 860px) {
   html { scrollbar-gutter: auto; }
   .app, .app.wide { padding-left: 0; }
@@ -518,12 +552,14 @@ dialog::backdrop { background: var(--veil); }
   html { scroll-padding-top: 130px; }
   /* Edge to edge and dark like the tab bar, so the page clearly scrolls underneath. */
   .top { margin: 0 -16px 20px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--deep); border-bottom: 1px solid var(--contour); box-shadow: 0 6px 18px var(--shade); }
-  .bar1 { flex-wrap: wrap; gap: 8px 12px; }
+  .bar1 { flex-wrap: wrap; gap: 8px 10px; }
   .who { flex: 1; }
-  .purse { order: 3; flex: 1; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
-  .coin { font-size: 17px; }
+  .purse { order: 3; flex: 1; gap: 11px; padding: 0; border: 0; }
+  .coin { gap: 5px; font-size: 15px; }
+  .coin img { width: 19px; height: 19px; }
   .sync { order: 4; }
-  .sync span { display: none; }
+  .sync { gap: 5px; font-size: 13px; }
+  .sync i { display: none; }
   .sesh { padding: 0; border: 0; text-align: right; }
   .earned, .stop { display: none; }
   .stack { display: grid; gap: 16px; }
@@ -590,13 +626,6 @@ dialog::backdrop { background: var(--veil); }
   .toasts { inset: calc(10px + env(safe-area-inset-top)) 0 auto; }
   .scrim:has(+ .more) { z-index: 6; }
 
-  .order ul { list-style: none; padding: 0; margin: 14px 0; }
-  .order li { display: flex; align-items: center; gap: 4px; height: 52px; margin-bottom: 8px; padding: 0 10px 0 2px; background: var(--deep); border: 1px solid var(--contour); }
-  .order li b { flex: 1; font-weight: 600; }
-  .order li.off b { color: var(--ink-2); text-decoration: line-through; }
-  .order li.drag { border-color: var(--buff); background: var(--shoal); }
-  .order .grip { touch-action: none; cursor: grab; padding: 12px 8px; }
-  .order .btn { padding: 5px 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

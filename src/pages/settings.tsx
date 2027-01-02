@@ -161,7 +161,7 @@ export function Settings() {
           </Panel>
           <Panel title="About">
             <p class="mut">
-              Version {__VERSION__}. A fan-made companion, not made or endorsed by Rare or Microsoft. Sea of Thieves, its emblems and its currency icons belong to Rare. Details come from{" "}
+              Version {__VERSION__}. A fan-made companion, not made or endorsed by Rare or Microsoft. Sea of Thieves, its emblems and its currencies belong to Rare. Details come from{" "}
               <Out class="link" href="https://sotdb.gg">
                 sotdb.gg
               </Out>

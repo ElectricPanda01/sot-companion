@@ -155,6 +155,8 @@ export interface Settings {
   mute: boolean;
   quickAccess: boolean;
   layout: Layout;
+  /** Trading companies in the player's own order. Empty: unfinished ones first. */
+  companyOrder: string[];
   ledger: { status: "open" | "done" | "all"; kinds: string[]; sort: string };
 }
 

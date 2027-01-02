@@ -1,16 +1,17 @@
 import { useSignal } from "@preact/signals";
 import type { ComponentType } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { companyById, companyStanding } from "../../shared/companies.ts";
-import { type Block, BLOCKS, type BlockId, blockInfo, changeBlock, COLUMNS, DEFAULT_LAYOUT, movePhone, nudge, type PhoneBlock, phoneFromDesktop, setHidden } from "../../shared/layout.ts";
+import { companyById, companyStanding, sortCompanies } from "../../shared/companies.ts";
+import { type Block, type BlockId, blockInfo, changeBlock, COLUMNS, DEFAULT_LAYOUT, nudge, type PhoneBlock, phoneFromDesktop, setHidden } from "../../shared/layout.ts";
 import { countdown, goldRushStatus, goldRushWindows, ledgerReset } from "../../shared/time.ts";
 import type { Allegiance } from "../../shared/types.ts";
 import { act, api, ask, editing, now, phone, saveSettings, settings, state } from "../store.ts";
-import { AutoText, companyColor, n, Panel } from "../ui/bits.tsx";
+import { AutoText, companyColor, Dialog, Emblem, n, Panel } from "../ui/bits.tsx";
 import { CompanyCrest } from "../ui/crests.tsx";
 import { EventRows } from "../ui/flyouts.tsx";
 import { Icon } from "../ui/icons.tsx";
 import { Pinned } from "../ui/pins.tsx";
+import { SortList } from "../ui/sort.tsx";
 import { goalCount, Goals } from "../ui/tools.tsx";
 
 const HOUR = 3_600_000;
@@ -19,8 +20,7 @@ const NoProfile = () => <p class="mut">Sync your pirate to fill this in. The rou
 function Companies() {
   const all = state.value!.companies.filter((c) => !companyById(c.id).hourglass);
   if (!all.length) return <NoProfile />;
-  // Finished companies go last, so what's still being worked on comes first.
-  const ranked = all.map((c) => ({ c, s: companyStanding(c) })).sort((a, b) => Number(a.s.maxed) - Number(b.s.maxed));
+  const ranked = sortCompanies(all, settings.value!.companyOrder).map((c) => ({ c, s: companyStanding(c) }));
   return (
     <div class="ranks">
       {ranked.map(({ c, s }) => (
@@ -31,6 +31,22 @@ function Companies() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Shown while the layout is being edited. The order is the same on every device. */
+function CompanyOrder() {
+  const order = settings.value!.companyOrder;
+  const list = sortCompanies(state.value!.companies.filter((c) => !companyById(c.id).hourglass), order);
+  const keep = (ids: string[]) => saveSettings({ companyOrder: ids });
+  return (
+    <>
+      <p class="mut">{order.length ? "Your own order, on every device." : "Unfinished companies come first now. Move one to set your own order, on every device."}</p>
+      <SortList items={list} name={(c) => companyById(c.id).name} mark={(c) => <Emblem id={c.id} size={24} />} save={(l) => keep(l.map((c) => c.id))} />
+      <button class="btn" disabled={!order.length} onClick={() => keep([])}>
+        Put unfinished first
+      </button>
+    </>
   );
 }
 
@@ -155,6 +171,7 @@ function DesktopGrid() {
   const grid = useRef<HTMLDivElement>(null);
   const draft = useSignal<Block[] | null>(null);
   const active = useSignal<BlockId | null>(null);
+  const ordering = useSignal(false);
   const edit = editing.value;
   const blocks = draft.value ?? settings.value!.layout.desktop;
   const hidden = blocks.filter((b) => b.hidden);
@@ -230,6 +247,11 @@ function DesktopGrid() {
             {edit && (
               <>
                 <button class="move" aria-label={`Move ${blockInfo(b.id).title}`} title="Drag to move" onPointerDown={(e) => drag(e, b, false)} onKeyDown={(e) => keys(e, b, false)} />
+                {b.id === "companies" && state.value!.companies.length > 0 && (
+                  <button class="btn orderbtn" aria-haspopup="dialog" onClick={() => (ordering.value = true)}>
+                    Change order
+                  </button>
+                )}
                 <button class="hidebtn" aria-label={`Hide ${blockInfo(b.id).title}`} title="Hide" onClick={() => save(setHidden(blocks, b.id, true))}>
                   <Icon name="hide" />
                 </button>
@@ -239,6 +261,11 @@ function DesktopGrid() {
           </div>
         ))}
       </div>
+      {ordering.value && (
+        <Dialog title="Trading Company Order" onClose={() => (ordering.value = false)}>
+          <CompanyOrder />
+        </Dialog>
+      )}
       {!shown.length && !edit && (
         <p class="mut">
           Every block is hidden.{" "}
@@ -251,11 +278,8 @@ function DesktopGrid() {
   );
 }
 
-const PHONE_ROW = 60;
 function PhoneStack() {
-  const draft = useSignal<PhoneBlock[] | null>(null);
-  const active = useSignal<BlockId | null>(null);
-  const blocks = draft.value ?? settings.value!.layout.phone;
+  const blocks = settings.value!.layout.phone;
   const savePhone = (b: PhoneBlock[]) => saveSettings({ layout: { phone: b } });
   if (!editing.value)
     return (
@@ -268,48 +292,24 @@ function PhoneStack() {
       </div>
     );
 
-  const drag = (e: PointerEvent, id: BlockId, from: number) => {
-    e.preventDefault();
-    const start = blocks;
-    const y = e.pageY;
-    const stop = new AbortController();
-    const end = (keep: boolean) => {
-      stop.abort();
-      active.value = null;
-      if (keep && draft.value) void savePhone(draft.value);
-      draft.value = null;
-    };
-    active.value = id;
-    addEventListener("pointermove", (m) => (draft.value = movePhone(start, id, from + Math.round((m.pageY - y) / PHONE_ROW))), { signal: stop.signal });
-    addEventListener("pointerup", () => end(true), { signal: stop.signal });
-    addEventListener("pointercancel", () => end(false), { signal: stop.signal });
-  };
   const sync = async () => {
     const ok = await ask({ title: "Sync With Desktop?", text: "This phone layout is replaced by the order and hidden blocks of your desktop layout. The desktop stays as it is.", yes: "Sync" });
     if (ok) await savePhone(phoneFromDesktop(settings.value!.layout.desktop));
   };
   return (
-    <div class="order">
+    <div>
       <p class="mut">Drag blocks into the order you want on this phone, or use the arrows. Your desktop layout stays as it is.</p>
-      <ul>
-        {blocks.map((b, k) => (
-          <li key={b.id} class={`${active.value === b.id ? "drag" : ""} ${b.hidden ? "off" : ""}`}>
-            <button class="ib grip" aria-label={`Drag ${blockInfo(b.id).title}`} onPointerDown={(e) => drag(e, b.id, k)}>
-              <Icon name="grip" />
-            </button>
-            <b>{blockInfo(b.id).title}</b>
-            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} up`} disabled={k === 0} onClick={() => savePhone(movePhone(blocks, b.id, k - 1))}>
-              <Icon name="up" />
-            </button>
-            <button class="ib" aria-label={`Move ${blockInfo(b.id).title} down`} disabled={k === BLOCKS.length - 1} onClick={() => savePhone(movePhone(blocks, b.id, k + 1))}>
-              <Icon name="down" />
-            </button>
-            <button class="btn" onClick={() => savePhone(blocks.map((v) => (v.id === b.id ? { ...v, hidden: !v.hidden } : v)))}>
-              {b.hidden ? "Show" : "Hide"}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <SortList
+        items={blocks}
+        name={(b) => blockInfo(b.id).title}
+        save={savePhone}
+        off={(b) => b.hidden}
+        extra={(b) => (
+          <button class="btn" onClick={() => savePhone(blocks.map((v) => (v.id === b.id ? { ...v, hidden: !v.hidden } : v)))}>
+            {b.hidden ? "Show" : "Hide"}
+          </button>
+        )}
+      />
       <div class="btns">
         <button class="btn p" onClick={() => (editing.value = false)}>
           Done
@@ -319,6 +319,12 @@ function PhoneStack() {
           Sync with desktop
         </button>
       </div>
+      {state.value!.companies.length > 0 && (
+        <>
+          <h2 class="order-of">Trading Company Order</h2>
+          <CompanyOrder />
+        </>
+      )}
     </div>
   );
 }
