@@ -527,6 +527,7 @@ details p { margin-top: 8px; font-size: 14px; }
 .sync-ways section + section { margin-top: 20px; padding-top: 2px; border-top: 1px solid var(--line); }
 .sync-ways section:first-child h3 { margin-top: 0; }
 .sync-ways ol { padding-left: 20px; display: grid; gap: 14px; }
+.note { margin-top: 10px; font-size: 14px; }
 .sync-ways p + ol { margin-top: 12px; }
 .sync-ways .btns + p { margin-top: 14px; }
 .sync-ways li .btns { margin-top: 8px; }

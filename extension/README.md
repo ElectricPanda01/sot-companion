@@ -16,7 +16,7 @@ Pin the extension to see its icon. Click it for a small version of the companion
 
 - It only syncs by itself while a session is running in the companion, plus once when the session starts and once when it ends.
 - Connecting turns on **Sync during sessions**. If you turn it off later, it stays off until you connect again.
-- How often it syncs, and whether it does, can be set in its popup, or in the companion under Sessions and Settings.
+- How often it syncs, and whether it does, can be set in its popup, or in the companion under Sessions and Settings. Both share the same setting, and a change in the companion reaches the extension within 30 seconds.
 - It normally reads your profile without showing anything. The first time, and when that doesn't work, it opens your profile in a background tab for a few seconds.
 - While you need to sign in, scheduled syncs don't open tabs.
 - It only reads your profile. Your Xbox password and sign-in stay with the browser. The companion gets only your game progress.

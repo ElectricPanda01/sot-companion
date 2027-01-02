@@ -93,6 +93,7 @@ export function SyncSettings() {
           Sync now
         </button>
       </div>
+      {!(state.value!.canBrowse && s.browserSync) && <p class="mut note">Shared with the extension connected to this address. Changes reach it within 30 seconds.</p>}
     </>
   );
 }
