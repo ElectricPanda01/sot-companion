@@ -11,6 +11,7 @@ export const DEFAULTS: Settings = {
   setupDone: false,
   syncMinutes: 15,
   syncEnabled: true,
+  browserSync: false,
   mute: false,
   quickAccess: true,
   layout: DEFAULT_LAYOUT,
@@ -26,9 +27,10 @@ export function readSettings(): Settings {
 /** Accepts only known keys with sensible values; anything else keeps its current value. */
 export function patchSettings(patch: any): Settings {
   const s = readSettings();
-  const bool = (k: "setupDone" | "syncEnabled" | "mute" | "quickAccess") => typeof patch?.[k] === "boolean" && (s[k] = patch[k]);
+  const bool = (k: "setupDone" | "syncEnabled" | "browserSync" | "mute" | "quickAccess") => typeof patch?.[k] === "boolean" && (s[k] = patch[k]);
   bool("setupDone");
   bool("syncEnabled");
+  bool("browserSync");
   bool("mute");
   bool("quickAccess");
   if (patch?.layout && typeof patch.layout === "object") s.layout = cleanLayout({ ...s.layout, ...patch.layout });

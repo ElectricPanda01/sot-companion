@@ -7,7 +7,7 @@
 const GAME = "https://www.seaofthieves.com";
 const PROFILE = `${GAME}/profile/overview`;
 const PARTS = ["achievements", "balance", "captaincy", "chest", "flameheart", "overview", "piratelord", "reputation", "seasons-progress"];
-const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, waiting: false, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false, view: null };
+const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, waiting: false, other: false, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false, view: null };
 
 const load = () => chrome.storage.local.get(START);
 const save = (values) => chrome.storage.local.set(values);
@@ -122,7 +122,7 @@ async function beat(act = true) {
   if (s.state === "syncing" && !busy) await save({ state: (s.state = "idle") }); // stopped halfway
   try {
     const want = await call("POST", s.server, s.token, "/helper/heartbeat", { state: s.state === "idle" && !s.enabled ? "paused" : s.state, message: s.message });
-    await save({ offline: "", enabled: want.enabled, waiting: !!want.waiting, minutes: want.minutes });
+    await save({ offline: "", enabled: want.enabled, waiting: !!want.waiting, other: !!want.other, minutes: want.minutes });
     // A sync that is already under way may have read the profile too early to count.
     if (want.syncNow && busy) again = true;
     else if (want.syncNow) void sync({ asked: true });

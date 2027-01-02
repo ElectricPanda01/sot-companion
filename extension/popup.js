@@ -31,6 +31,7 @@ function status() {
   if (s.state === "error") return [s.message, "bad"];
   if (s.state === "sign-in") return [s.message, ""];
   if (s.state === "syncing") return ["Reading your profile", "mut"];
+  if (s.other) return ["Your companion syncs with its own hidden browser", "mut"];
   if (!s.enabled) return [s.waiting ? "Waiting for a session to start" : "Off. The round arrows still sync at any time.", "mut"];
   const left = Math.ceil((s.lastTry + s.minutes * 60_000 - Date.now()) / 60_000);
   return [left > 0 ? `Next sync in ${left} min` : "Next sync in a moment", "mut"];

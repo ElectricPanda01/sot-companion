@@ -12,16 +12,18 @@ import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import type { AppState, EventLog, Goal } from "../shared/types.ts";
 import { backupTo } from "./backup.ts";
+import { signOut } from "./browser.ts";
 import { publish, subscribe } from "./bus.ts";
 import { readEvents, refreshCalendar } from "./calendar.ts";
 import { refreshCatalog } from "./catalog.ts";
-import { APP_TOKEN, BACKUP_DIR, CLIENT_DIR, errorText, log, MAX_UPLOAD, MEDIA_DIR, TIME_ZONE } from "./config.ts";
+import { APP_TOKEN, BACKUP_DIR, BROWSER, CLIENT_DIR, errorText, EXTENSION_DIR, log, MAX_UPLOAD, MEDIA_DIR, TIME_ZONE } from "./config.ts";
 import { all, get, readKv, run, tx, writeKv } from "./db.ts";
 import { heartbeat, helperStatus, requestSync } from "./helper.ts";
 import { importProfile, ImportError, readCompanies, readItem, readItems, readPins, readProfile } from "./profile.ts";
 import { activeSession, addMedia, deleteMedia, deleteSession, endSession, patchSession, readSessions, SessionError, startSession } from "./sessions.ts";
 import { patchSettings, readSettings } from "./settings.ts";
 import { sourceStatuses } from "./sources.ts";
+import { zipFolder } from "./zip.ts";
 
 const COOKIE = "sot_session";
 const MEDIA_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov" };
@@ -57,6 +59,7 @@ function state(): AppState {
     events: readEvents(),
     sources: sourceStatuses(),
     helper: helperStatus(),
+    canBrowse: !!BROWSER,
     itemsVersion: readKv("itemsVersion", 0),
     totals: get<AppState["totals"]>("SELECT coalesce(sum(completed), 0) done, count(*) total FROM items WHERE kind = 'commendation'")!,
     zone: TIME_ZONE,
@@ -305,6 +308,18 @@ app.post("/api/helper/sync", (c) => {
   if (!helperStatus().connected) throw new HTTPException(409, { message: "Automatic sync isn't connected." });
   requestSync();
   return ok(c);
+});
+
+app.post("/api/browser/sign-out", async (c) => {
+  await signOut();
+  return ok(c);
+});
+
+app.get("/api/extension", (c) => {
+  c.header("Content-Type", "application/zip");
+  c.header("Content-Disposition", 'attachment; filename="sot-companion-extension.zip"');
+  c.header("Cache-Control", "no-store");
+  return c.body(new Uint8Array(zipFolder(EXTENSION_DIR, "sot-companion-extension")));
 });
 
 app.get("/api/backup", (c) => {

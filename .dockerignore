@@ -3,7 +3,6 @@ dist
 data
 design
 agent
-extension
 .env
 .git
 *.md

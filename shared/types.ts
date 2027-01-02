@@ -152,6 +152,8 @@ export interface Settings {
   setupDone: boolean;
   syncMinutes: number;
   syncEnabled: boolean;
+  /** Sync with a hidden browser on the computer that runs the companion, instead of the extension. */
+  browserSync: boolean;
   mute: boolean;
   quickAccess: boolean;
   layout: Layout;
@@ -171,6 +173,8 @@ export interface AppState {
   events: CalendarEvent[];
   sources: SourceStatus[];
   helper: HelperStatus;
+  /** Whether the companion runs on a computer where it can use a hidden browser. */
+  canBrowse: boolean;
   itemsVersion: number;
   /** Commendations only. */
   totals: { done: number; total: number };

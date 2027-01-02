@@ -42,11 +42,12 @@ Install [Node.js](https://nodejs.org) 24 or newer and double-click `start.cmd`. 
 Under Settings, Sync:
 
 - **Bookmark:** one click on your Sea of Thieves profile page. Works with a NAS and needs nothing installed.
-- **Browser extension:** syncs by itself during your sessions, while Edge or Chrome is open on your PC. See [extension/README.md](extension/README.md).
-- **Sync helper:** the same without an open browser, as a small program with its own sign-in. See [agent/README.md](agent/README.md).
+- **Hidden browser:** syncs by itself during your sessions, without the extension. Only offered when the companion runs on your PC, with Edge or Chrome installed. You sign in once, in a window that opens. If it isn't found, set `BROWSER_PATH` to the browser's program file.
+- **Browser extension:** syncs by itself during your sessions, while Edge or Chrome is open on your PC. Download it from the same page. See [extension/README.md](extension/README.md).
+- **Sync helper:** the hidden browser for when the companion runs on a NAS, as a small program with its own sign-in. See [agent/README.md](agent/README.md).
 - **By hand:** paste or upload a profile export.
 
-Session totals come from comparing syncs. The extension and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
+Session totals come from comparing syncs. The extension, the hidden browser and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
 
 ## Event Calendar
 
@@ -58,6 +59,7 @@ Events come from Rare Thief's public Google calendar. `CALENDAR_ID` and `CALENDA
 | --- | --- |
 | `companion.db` | Everything except pictures and videos (SQLite) |
 | `media/` | Session pictures and videos |
+| `browser-sign-in/` | The hidden browser's Xbox sign-in, if you use it. Treat it like a password: don't share or back it up online. **Sign out of Xbox** in Settings deletes it. |
 | `backups/` | One database copy a day, for the last 7 days |
 
 To restore a backup: stop the app, delete `companion.db-wal` and `companion.db-shm`, put the backup in place of `companion.db`, and start it again.

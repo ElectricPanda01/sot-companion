@@ -170,7 +170,7 @@ export function Sessions() {
           <HelperLine />
           {!state.value!.helper.connected && (
             <a class="link" href="#/settings">
-              Set up the browser extension
+              Set up automatic sync
             </a>
           )}
           <SyncSettings />

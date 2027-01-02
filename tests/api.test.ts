@@ -8,7 +8,7 @@ import { sortCompanies } from "../shared/companies.ts";
 import { pirate } from "./pirate.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sot-api-"));
-Object.assign(process.env, { DATA_DIR: dir, DB_FILE: path.join(dir, "test.db"), APP_TOKEN: "", OLD_DATA_DIR: "" });
+Object.assign(process.env, { DATA_DIR: dir, DB_FILE: path.join(dir, "test.db"), APP_TOKEN: "", OLD_DATA_DIR: "", BROWSER_PATH: process.execPath });
 const { app } = await import("../server/app.ts");
 const { db } = await import("../server/db.ts");
 after(() => {
@@ -259,4 +259,24 @@ test("the backup is a complete database", async () => {
   const copy = new DatabaseSync(file, { readOnly: true });
   assert.equal((copy.prepare("SELECT count(*) n FROM items").get() as any).n, 5);
   copy.close();
+});
+
+test("the extension can be downloaded as a zip file", async () => {
+  const res = await app.request("/api/extension");
+  assert.equal(res.headers.get("content-type"), "application/zip");
+  const zip = Buffer.from(await res.arrayBuffer());
+  assert.equal(zip.toString("latin1", 0, 4), "PK\x03\x04");
+  for (const f of ["manifest.json", "background.js", "icons/16.png"]) assert.ok(zip.includes(`sot-companion-extension/${f}`), f);
+});
+
+test("the extension rests while the companion uses its own browser", async () => {
+  assert.equal((await state()).canBrowse, true);
+  const beat = async () => (await call("POST", "/helper/heartbeat", { state: "idle", message: "" })).body;
+  assert.equal((await beat()).other, false);
+  assert.equal((await call("PATCH", "/settings", { browserSync: true })).body.browserSync, true);
+  await call("POST", "/helper/sync");
+  const rest = await beat();
+  assert.deepEqual([rest.other, rest.enabled, rest.syncNow], [true, false, false]);
+  await call("PATCH", "/settings", { browserSync: false });
+  assert.equal((await beat()).syncNow, true, "a sync asked for is still waiting");
 });

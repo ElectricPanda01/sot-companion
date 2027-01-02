@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { app } from "./app.ts";
 import { dailyBackup } from "./backup.ts";
+import { startBrowserSync } from "./browser.ts";
 import { refreshCalendarIfStale } from "./calendar.ts";
 import { refreshCatalogIfStale } from "./catalog.ts";
 import { APP_TOKEN, errorText, HOST, log, OLD_DATA_DIR, PORT } from "./config.ts";
@@ -29,6 +30,7 @@ const server = serve({ fetch: app.fetch, hostname: HOST, port: PORT }, () => {
   void refreshCalendarIfStale();
   void refreshCatalogIfStale();
   dailyBackup();
+  startBrowserSync();
 });
 server.on("error", (e: NodeJS.ErrnoException) => {
   log("server", e.code === "EADDRINUSE" ? `port ${PORT} is already in use; set PORT to another one` : errorText(e));

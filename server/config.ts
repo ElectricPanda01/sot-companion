@@ -23,6 +23,23 @@ export const CLIENT_DIR = path.resolve("dist/client");
 export const CALENDAR_ID = env.CALENDAR_ID || "";
 export const CALENDAR_KEY = env.CALENDAR_KEY || "";
 
+/** The extension's files, offered as a download. */
+export const EXTENSION_DIR = path.resolve("extension");
+
+/** Where the profile is read. Only tests change it. */
+export const GAME_URL = env.GAME_URL || "https://www.seaofthieves.com";
+
+/** Edge or Chrome on this computer, for syncing without the extension. Empty in Docker, and where no window can open. */
+export const BROWSER = (() => {
+  const windows = [env["ProgramFiles(x86)"], env.ProgramFiles, env.LOCALAPPDATA].filter((d) => d !== undefined);
+  const places = {
+    win32: ["Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"].flatMap((p) => windows.map((d) => path.join(d, p))),
+    darwin: ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"],
+    linux: env.DISPLAY || env.WAYLAND_DISPLAY ? ["/usr/bin/google-chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium"] : [],
+  }[process.platform as string];
+  return [env.BROWSER_PATH, ...(places ?? [])].find((p) => p && fs.existsSync(p)) ?? "";
+})();
+
 /** A time zone name such as America/Los_Angeles. Anything the system doesn't know is left out. */
 export const TIME_ZONE = ((zone) => {
   if (!zone) return null;

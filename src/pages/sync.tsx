@@ -3,7 +3,7 @@ import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { ago } from "../../shared/time.ts";
 import { buildBookmarklet, GAME, PROFILE_URL } from "../bookmarklet.ts";
-import { api, copyText, go, loadState, now, requestSync, route, saveSettings, say, settings, state } from "../store.ts";
+import { act, api, copyText, go, loadState, now, requestSync, route, saveSettings, say, settings, state } from "../store.ts";
 import { n, Out, Switch } from "../ui/bits.tsx";
 import { Icon } from "../ui/icons.tsx";
 
@@ -101,38 +101,95 @@ export function HelperLine() {
   const h = state.value!.helper;
   const s = settings.value!;
   const rest = !s.syncEnabled ? "Off" : state.value!.session ? "Waiting for the next sync" : "Waiting for a session to start";
-  const STATES: Record<string, string> = { idle: rest, paused: rest, syncing: "Syncing now", "sign-in": "Sign in needed", error: "Needs attention" };
+  const STATES: Record<string, string> = { idle: rest, paused: rest, syncing: "Syncing now", "sign-in": "Sign in needed", window: "Sign in needed", error: "Needs attention" };
   return (
     <p>
-      <b class={h.connected ? "good" : ""}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not connected"}</b>
+      <b class={!h.connected ? "" : ["sign-in", "window", "error"].includes(h.state) ? "bad" : "good"}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not connected"}</b>
       {h.connected && h.message && <span class="mut"> {h.message}</span>}
       {!h.connected && h.lastSeen && <span class="mut"> Last seen {ago(h.lastSeen, now.value)}</span>}
     </p>
   );
 }
 
-function Helper() {
+const Download = ({ main }: { main?: boolean }) => (
+  <a class={`btn ${main ? "p" : ""}`} href="/api/extension" download>
+    Download extension
+  </a>
+);
+
+/** The companion's own browser. Only offered when it runs on a computer that has one. */
+function HiddenBrowser() {
+  const h = state.value!.helper;
+  const on = settings.value!.browserSync;
+  const busy = useSignal(false);
+  const signOut = async () => {
+    busy.value = true;
+    await act(api("POST", "/browser/sign-out"), "Signed out");
+    busy.value = false;
+  };
+  return (
+    <>
+      <Switch
+        label="Use a hidden browser"
+        about="Syncs from the computer running the companion, without the extension. A window opens there when you need to sign in."
+        on={on}
+        onChange={(browserSync) => saveSettings(browserSync ? { browserSync, syncEnabled: true } : { browserSync })}
+      />
+      {on && (
+        <>
+          <HelperLine />
+          {h.state === "sign-in" && (
+            <div class="btns">
+              <button class="btn p" onClick={() => requestSync()}>
+                Sign in
+              </button>
+            </div>
+          )}
+          <SyncSettings />
+          <p class="mut">Your Xbox sign-in stays on that computer, in the companion's data folder.</p>
+          <div class="btns">
+            <button class="btn" disabled={busy.value} onClick={signOut}>
+              Sign out of Xbox
+            </button>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Extension() {
   const h = state.value!.helper;
   return (
     <>
       <HelperLine />
-      {!h.connected && (
+      {h.connected ? (
+        <div class="btns">
+          <Download />
+        </div>
+      ) : (
         <>
           <p class="mut">An extension for Edge or Chrome syncs for you while a session is running and your browser is open. It uses the sign-in you already have on the game's site.</p>
           <ol>
             <li>
+              <span>Download the extension and unzip it into a folder you'll keep.</span>
+              <div class="btns">
+                <Download main />
+              </div>
+            </li>
+            <li>
               <span>
-                Open <code>edge://extensions</code> or <code>chrome://extensions</code> and turn on Developer Mode.
+                Open <code>edge://extensions</code> or <code>chrome://extensions</code> and turn on Developer mode.
               </span>
             </li>
             <li>
               <span>
-                Choose Load Unpacked and pick the <code>extension</code> folder from the app's files.
+                Choose Load unpacked and pick the <code>sot-companion-extension</code> folder.
               </span>
             </li>
             <li>
               <span>
-                Connect it to <code>{location.origin}</code> with your password (APP_TOKEN).
+                Connect it to <code>{location.origin}</code>{state.value!.locked ? <> with your password, the <code>APP_TOKEN</code> set on your server.</> : ". Leave the password empty."}
               </span>
             </li>
           </ol>
@@ -187,10 +244,18 @@ export function SyncPanel({ onDone }: { onDone?: () => void }) {
           </li>
         </ol>
       </section>
-      <section>
-        <h3>Automatically</h3>
-        <Helper />
-      </section>
+      {state.value!.canBrowse && (
+        <section>
+          <h3>Automatically With a Hidden Browser</h3>
+          <HiddenBrowser />
+        </section>
+      )}
+      {!(state.value!.canBrowse && settings.value!.browserSync) && (
+        <section>
+          <h3>Automatically With an Extension</h3>
+          <Extension />
+        </section>
+      )}
       <section>
         <h3>By Hand</h3>
         <Paste onDone={onDone} />
