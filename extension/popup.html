@@ -2,22 +2,84 @@
 <html lang="en">
   <meta charset="utf-8" />
   <title>Companion Sync</title>
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="style.css" />
+  <script src="theme.js"></script>
   <body class="popup">
-    <div class="head">
-      <img src="icons/48.png" width="36" height="36" alt="" />
-      <div>
-        <h1 id="pirate">Companion Sync</h1>
-        <p class="mut" id="last"></p>
+    <header class="top">
+      <div class="row">
+        <div class="who">
+          <b id="pirate"></b>
+          <span class="mut" id="title"></span>
+        </div>
+        <div class="sesh" id="clock" hidden>
+          <b class="num"><i class="dot"></i><span id="time"></span></b>
+          <small>Session</small>
+        </div>
+        <button class="btn" id="start" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4v12l10-6z" /></svg>
+          Start session
+        </button>
       </div>
-    </div>
-    <p id="status" role="status"></p>
-    <div class="btns">
-      <button class="p" id="signin" hidden>Sign in</button>
-      <button class="p" id="sync">Sync now</button>
-      <button id="open">Open companion</button>
-      <button id="settings">Connection</button>
-    </div>
+      <div class="row">
+        <div class="purse num" id="purse" hidden>
+          <span class="coin" title="Gold"><img src="icons/gold.svg" alt="Gold" /><span id="gold"></span></span>
+          <span class="coin" title="Doubloons"><img src="icons/doubloons.svg" alt="Doubloons" /><span id="doubloons"></span></span>
+          <span class="coin" title="Ancient Coins"><img src="icons/ancient-coins.svg" alt="Ancient Coins" /><span id="ancientCoins"></span></span>
+        </div>
+        <button class="sync" id="sync">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8A6.500 6.500 0 0 0 4.500 6.500M4 12a6.500 6.500 0 0 0 11.500 1.500M4 3v4h4M16 17v-4h-4" /></svg>
+          <span id="last"></span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="panel" id="session" hidden>
+        <header>
+          <h2>This Session</h2>
+          <button class="btn tight" id="end">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10v10H5z" /></svg>
+            End session
+          </button>
+        </header>
+        <div class="facts">
+          <div><b class="num" id="e-gold"></b><span>Gold earned</span></div>
+          <div><b class="num" id="e-doubloons"></b><span>Doubloons</span></div>
+          <div id="e-ancient"><b class="num" id="e-ancientCoins"></b><span>Ancient coins</span></div>
+        </div>
+      </section>
+      <section class="panel" id="ask" hidden>
+        <header><h2>End This Session?</h2></header>
+        <div class="in">
+          <p id="ask-text"></p>
+          <div class="btns">
+            <button class="btn p" id="yes">End session</button>
+            <button class="btn" id="no">Cancel</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <header><h2>Automatic Sync</h2></header>
+        <div class="in">
+          <p id="status" role="status"></p>
+          <button class="btn p" id="signin" hidden>Sign in on the game's site</button>
+          <label class="switch">
+            <span>Sync during sessions</span>
+            <input type="checkbox" role="switch" id="auto" />
+          </label>
+          <label class="every">
+            <span>How often</span>
+            <span>Every <input type="number" inputmode="numeric" id="minutes" min="1" max="1440" required /> <span id="unit">minutes</span></span>
+          </label>
+        </div>
+      </section>
+      <div class="btns">
+        <button class="btn" id="open">Open companion</button>
+        <button class="btn end" id="settings" title="Connection" aria-label="Connection">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" /><circle cx="10" cy="10" r="6" /><path d="M10 1.500V4M10 16v2.500M1.500 10H4M16 10h2.500" /></svg>
+        </button>
+      </div>
+    </main>
     <script src="popup.js"></script>
   </body>
 </html>

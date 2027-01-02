@@ -39,12 +39,14 @@ let watching = false;
 async function draw() {
   const s = await chrome.storage.local.get();
   $("signin").hidden = s.state !== "sign-in";
+  $("open").hidden = !s.server;
   if (!watching || !s.server) return;
   if (s.state === "syncing") tell("Connected. Reading your profile, which can open a tab for a few seconds.");
   else if (s.state === "sign-in") tell("Connected. Now sign in on the Sea of Thieves site, and the first sync runs by itself.");
   else if (s.state === "error" || s.offline) tell(s.offline || s.message, "bad");
   else if (s.lastSync) tell(`Connected and synced${s.pirate ? ` as ${s.pirate}` : ""}. You can close this tab.`, "good");
 }
+$("open").onclick = async () => chrome.tabs.create({ url: (await chrome.storage.local.get("server")).server });
 $("signin").onclick = () => chrome.runtime.sendMessage({ type: "signIn" });
 chrome.storage.onChanged.addListener(draw);
 draw();

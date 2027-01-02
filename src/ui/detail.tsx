@@ -7,7 +7,8 @@ import { api, items, pinned, state, togglePin } from "../store.ts";
 import { CompanyTag, companyColor, day, ItemBar, n, Out } from "./bits.tsx";
 import { Icon } from "./icons.tsx";
 
-export function Detail({ id, popup }: { id: string; popup?: boolean }) {
+/** `popup`: opened from elsewhere. `bare`: its name is already the title around it. */
+export function Detail({ id, popup, bare }: { id: string; popup?: boolean; bare?: boolean }) {
   const item = useSignal<ItemDetail | null>(null);
   const failed = useSignal("");
   const version = state.value?.itemsVersion;
@@ -30,7 +31,7 @@ export function Detail({ id, popup }: { id: string; popup?: boolean }) {
       <div class="hero">
         {i.image && <img alt="" src={i.image} onError={(e) => i.officialImage && e.currentTarget.src !== i.officialImage && (e.currentTarget.src = i.officialImage)} />}
         <div>
-          {!popup && <h2>{i.name}</h2>}
+          {!popup && !bare && <h2>{i.name}</h2>}
           <CompanyTag id={i.company} />
           {(i.group || i.arc) && <p class="mut">{[...new Set([i.arc, i.group])].filter(Boolean).join(", ")}</p>}
         </div>

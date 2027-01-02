@@ -5,7 +5,7 @@ import { type Filter, filterItems, groupsOf, inPlace, ofKind, type Place, type S
 import { progressOf } from "../../shared/progress.ts";
 import type { Item } from "../../shared/types.ts";
 import { go, items, pinned, route, saveSettings, settings, stored, togglePin, want } from "../store.ts";
-import { About, CompanyTag, companyColor, Dialog, Emblem, Empty, ItemBar, n, Seg, Switch } from "../ui/bits.tsx";
+import { About, CompanyTag, companyColor, Dialog, Emblem, Empty, ItemBar, n, Panel, Seg, Switch } from "../ui/bits.tsx";
 import { Detail } from "../ui/detail.tsx";
 import { Icon } from "../ui/icons.tsx";
 
@@ -142,19 +142,19 @@ export function Commendations() {
   const found = useComputed(() => filterItems(items.value ?? [], wanted.value));
   // On wide screens the side panel is never empty: it shows the first result until one is picked.
   const selected = route.value.arg || (roomy.value ? (found.value[0]?.id ?? "") : "");
-  const where = place.value.group || (place.value.company ? companyById(place.value.company).name : "All companies");
+  const where = place.value.group || (place.value.company ? companyById(place.value.company).name : "All Companies");
+  const count = items.value ? `${n(found.value.length)} ${l.status === "all" ? "listed" : STATUS.find((s) => s.value === l.status)!.label.toLowerCase()}` : "Loading";
   const close = () => go("commendations");
   return (
     <>
       <h1>Commendations</h1>
       <div class="led">
         {roomy.value && (
-          <section class="pane treepane">
-            <h2>Companies</h2>
+          <Panel title="Companies" class="flush treepane">
             <Tree />
-          </section>
+          </Panel>
         )}
-        <section class="pane listpane">
+        <Panel title={where} class="flush listpane" side={<span class="mut" aria-live="polite">{count}</span>}>
           <div class="tools">
             <input class="fld" type="search" aria-label="Search commendations" placeholder="Search commendations" value={search.value} onInput={(e) => (search.value = e.currentTarget.value)} />
             <Seg label="Status" value={l.status} options={STATUS} onPick={(status) => setLedger({ status })} />
@@ -173,9 +173,6 @@ export function Commendations() {
               Types
             </button>
           </div>
-          <p class="mut count" aria-live="polite">
-            {items.value ? `${n(found.value.length)} ${STATUS.find((s) => s.value === l.status)!.label === "All" ? "listed" : STATUS.find((s) => s.value === l.status)!.label.toLowerCase()}${place.value.company ? ` in ${where}` : ""}` : "Loading"}
-          </p>
           {items.value && !found.value.length && (
             <Empty>
               <p>{items.value.length ? "Nothing matches these filters." : "No commendations yet. Sync your pirate, or wait for the sotdb.gg list to finish downloading."}</p>
@@ -194,8 +191,12 @@ export function Commendations() {
             </Empty>
           )}
           <List found={found.value} selected={selected} />
-        </section>
-        {roomy.value && <aside class="pane det">{selected && <Detail id={selected} />}</aside>}
+        </Panel>
+        {roomy.value && selected && (
+          <Panel title={items.value?.find((i) => i.id === selected)?.name ?? "Commendation"} class="det">
+            <Detail id={selected} bare />
+          </Panel>
+        )}
       </div>
       {!roomy.value && route.value.arg && (
         <Dialog title="Commendation" side onClose={close}>

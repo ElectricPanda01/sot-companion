@@ -1,25 +1,73 @@
-@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; }
-:root { color-scheme: dark; --sea: #1a2c36; --shoal: #223843; --contour: #3c5763; --ink: #f0f1e6; --ink-2: #b3c3c6; --buff: #e6ca8b; --good: #7fd6a0; --bad: #ff9a86; }
+/* The companion's look. Colors are in tokens.css, a copy of the app's own. */
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
 * { box-sizing: border-box; margin: 0; }
-body { background: var(--sea); color: var(--ink); font: 15px/1.45 "Archivo", system-ui, sans-serif; }
-.popup { width: 320px; padding: 16px; display: grid; gap: 14px; }
-.page { max-width: 480px; margin: 9vh auto; padding: 0 20px; display: grid; gap: 18px; }
-.head { display: flex; align-items: center; gap: 12px; }
-h1 { font-size: 17px; font-weight: 650; }
-.page h1 { font-size: 25px; }
+body { background: var(--sea); color: var(--ink); font: 400 15px/1.45 var(--sans); font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+:focus-visible { outline: 2px solid var(--buff); outline-offset: 2px; }
+h1, h2 { font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; }
+h1 { font-size: 25px; }
+h2 { font-size: 18px; }
 .mut { color: var(--ink-2); }
+.num { font-stretch: 88%; font-weight: 600; }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
-form, label { display: grid; gap: 6px; }
-form { gap: 16px; }
-label { font-weight: 600; }
-label small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
-input { width: 100%; padding: 10px 12px; background: #14232b; border: 1px solid var(--contour); color: var(--ink); font: inherit; }
+svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 14px; background: none; border: 1px solid var(--contour); border-radius: 2px; font-weight: 550; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--band-2); }
+.btn.p { background: var(--buff); border-color: var(--buff); color: var(--on-buff); }
+.btn.p:hover:not(:disabled) { background: color-mix(in oklab, var(--buff) 86%, var(--ink)); }
+.btn svg { width: 18px; height: 18px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
-button { padding: 8px 14px; background: none; border: 1px solid var(--contour); color: var(--ink); font: 600 15px "Archivo", system-ui, sans-serif; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--shoal); }
-button.p { background: var(--buff); border-color: var(--buff); color: #1d2520; }
-button.p:hover:not(:disabled) { background: #f0d9a3; }
-button:disabled { opacity: 0.5; cursor: default; }
-:focus-visible { outline: 2px solid var(--buff); outline-offset: 2px; }
-[hidden] { display: none; }
+.btns .end { margin-left: auto; padding: 7px 9px; }
+.panel { background: var(--deep); border: 1px solid var(--contour); }
+.panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 6px 16px; background: var(--shoal); border-bottom: 1px solid var(--contour); }
+.panel > .in { display: grid; gap: 14px; padding: 14px 16px; }
+.panel .btn.tight { padding: 3px 10px; }
+
+/* Popup */
+.popup { width: 380px; }
+.top { display: grid; gap: 10px; padding: 12px 16px; background: var(--deep); border-bottom: 1px solid var(--contour); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.who { min-width: 0; }
+.who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who b, .sesh b { font-size: 19px; line-height: 1.2; }
+.who b { font-weight: 650; }
+.sesh { text-align: right; }
+.sesh b { display: block; white-space: nowrap; }
+.sesh small { font-size: 14px; color: var(--ink-2); }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--good); vertical-align: 2px; }
+.purse { display: flex; gap: 11px; }
+.coin { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.coin img { width: 19px; height: 19px; }
+.sync { display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 2px 0; border: 0; background: none; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.sync:hover:not(:disabled) { color: var(--ink); }
+.sync:disabled { opacity: 1; }
+.sync.busy svg { animation: turn 1.2s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+main { display: grid; gap: 14px; padding: 16px; }
+.facts { display: flex; gap: 28px; padding: 12px 16px; }
+.facts b { display: block; font-size: 19px; line-height: 1.2; }
+.facts span { font-size: 14px; color: var(--ink-2); }
+
+.switch, .every { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; }
+.switch { cursor: pointer; }
+.every > span + span { font-weight: 400; }
+.every input { display: inline-block; width: 76px; margin: 0 4px; padding: 4px 8px; }
+.switch input { appearance: none; position: relative; flex: none; width: 44px; height: 24px; padding: 0; background: none; border: 1px solid var(--ink-2); border-radius: 12px; cursor: pointer; }
+.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-2); transition: left 0.12s; }
+.switch input:checked { background: var(--buff); border-color: var(--buff); }
+.switch input:checked::before { left: 23px; background: var(--on-buff); }
+.in > .btn { justify-self: start; }
+
+/* Setup page */
+.page { max-width: 520px; margin: 9vh auto; padding: 0 20px; display: grid; gap: 18px; }
+.head { display: flex; align-items: center; gap: 14px; }
+form label { display: grid; gap: 5px; font-weight: 600; }
+form small { font-size: 14px; font-weight: 400; color: var(--ink-2); }
+input { width: 100%; padding: 8px 12px; background: var(--sea); border: 1px solid var(--contour); border-radius: 2px; font-weight: 400; }
+#status:empty { display: none; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

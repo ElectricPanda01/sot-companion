@@ -1,22 +1,23 @@
 /**
  * Reads the signed-in pirate's profile from seaofthieves.com and sends it to the companion.
+ * For its popup it also asks the companion how things are, and starts and ends sessions there.
  * It only reads, never sees a password, and keeps the game's sign-in inside this browser.
  * Chrome stops this script when idle, so everything worth remembering lives in storage.
  */
 const GAME = "https://www.seaofthieves.com";
 const PROFILE = `${GAME}/profile/overview`;
 const PARTS = ["achievements", "balance", "captaincy", "chest", "flameheart", "overview", "piratelord", "reputation", "seasons-progress"];
-const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, waiting: false, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false };
+const START = { server: "", token: "", state: "idle", message: "", offline: "", enabled: true, waiting: false, minutes: 15, lastSync: 0, lastTry: 0, pirate: "", avatar: "", useTab: false, view: null };
 
 const load = () => chrome.storage.local.get(START);
 const save = (values) => chrome.storage.local.set(values);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function post(server, token, route, body) {
+async function call(method, server, token, route, body) {
   let res;
   try {
     // The custom header also tells the companion that this isn't another website's page.
-    res = await fetch(`${server}/api${route}`, { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", "X-App-Token": token || "none" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
+    res = await fetch(`${server}/api${route}`, { method, credentials: "omit", cache: "no-store", headers: { "Content-Type": "application/json", "X-App-Token": token || "none" }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(25_000) });
   } catch {
     throw new Error("Your companion can't be reached. Check the address and that it's running.");
   }
@@ -76,10 +77,12 @@ async function readFromPage() {
 }
 
 let busy = false;
+let again = false;
 /** `asked`: the user pressed Sync Now. `tabId`: a game page that just finished loading. */
 async function sync({ asked = false, tabId } = {}) {
   if (busy) return;
   busy = true;
+  again = false;
   const s = await load();
   try {
     if (!s.server) return;
@@ -100,13 +103,15 @@ async function sync({ asked = false, tabId } = {}) {
     if (!data) return await save({ state: "sign-in", message: "Sign in to Sea of Thieves to keep syncing." });
     data.gamertag ||= s.pirate || undefined;
     data.avatarUrl ||= s.avatar || undefined;
-    await post(s.server, s.token, "/import?source=Extension", data);
+    await call("POST", s.server, s.token, "/import?source=Extension", data);
     await save({ state: "idle", message: "", lastSync: Date.now(), pirate: data.gamertag ?? "", avatar: data.avatarUrl ?? "" });
   } catch (e) {
     await save({ state: "error", message: e.message });
   } finally {
     busy = false;
     await beat(false);
+    await look().catch(() => {});
+    if (again) void sync({ asked: true });
   }
 }
 
@@ -116,14 +121,39 @@ async function beat(act = true) {
   if (!s.server) return;
   if (s.state === "syncing" && !busy) await save({ state: (s.state = "idle") }); // stopped halfway
   try {
-    const want = await post(s.server, s.token, "/helper/heartbeat", { state: s.state === "idle" && !s.enabled ? "paused" : s.state, message: s.message });
+    const want = await call("POST", s.server, s.token, "/helper/heartbeat", { state: s.state === "idle" && !s.enabled ? "paused" : s.state, message: s.message });
     await save({ offline: "", enabled: want.enabled, waiting: !!want.waiting, minutes: want.minutes });
-    if (want.syncNow) void sync({ asked: true });
+    // A sync that is already under way may have read the profile too early to count.
+    if (want.syncNow && busy) again = true;
+    else if (want.syncNow) void sync({ asked: true });
     else if (act && want.enabled && Date.now() - s.lastTry >= want.minutes * 60_000) void sync();
   } catch (e) {
     await save({ offline: e.message });
   }
   await badge();
+}
+
+/** Keeps what the popup shows: the pirate, the money, the session and the theme. */
+async function look() {
+  const { server, token } = await load();
+  if (!server) return;
+  try {
+    const { profile: p, session: now, settings } = await call("GET", server, token, "/state");
+    const session = now && { id: now.id, startedAt: now.startedAt, gold: now.gold, doubloons: now.doubloons, ancientCoins: now.ancientCoins };
+    const view = { theme: settings.theme, auto: settings.syncEnabled, name: p?.name ?? "", title: p?.title ?? "", gold: p?.gold, doubloons: p?.doubloons, ancientCoins: p?.ancientCoins, syncedAt: p?.syncedAt ?? null, session };
+    await save({ offline: "", view });
+  } catch (e) {
+    await save({ offline: e.message });
+    throw e;
+  }
+}
+
+/** Starts or ends a session in the companion, then checks in, which brings the sync that belongs to it. */
+async function change(route) {
+  const { server, token } = await load();
+  await call("POST", server, token, route);
+  await beat();
+  await look();
 }
 
 async function badge() {
@@ -142,9 +172,13 @@ async function bridge(server) {
 
 const actions = {
   async connect({ server, token }) {
-    const want = await post(server, token, "/helper/heartbeat", { state: "idle", message: "" });
+    const hello = () => call("POST", server, token, "/helper/heartbeat", { state: "idle", message: "" });
+    await hello(); // makes sure it is the companion before changing anything there
+    await call("PATCH", server, token, "/settings", { syncEnabled: true });
+    const want = await hello();
     await save({ ...START, server, token, enabled: want.enabled, waiting: !!want.waiting, minutes: want.minutes });
     await bridge(server);
+    await look();
     void sync({ asked: true });
   },
   async disconnect() {
@@ -156,6 +190,20 @@ const actions = {
   sync: () => void sync({ asked: true }),
   signIn: () => chrome.tabs.create({ url: PROFILE }),
   beat: () => beat(),
+  look,
+  async settings({ syncEnabled, syncMinutes }) {
+    const { server, token } = await load();
+    await call("PATCH", server, token, "/settings", { syncEnabled, syncMinutes });
+    await beat(false);
+    await look();
+  },
+  startSession: () => change("/sessions"),
+  async endSession() {
+    await look();
+    const id = (await load()).view?.session?.id;
+    if (!id) throw new Error("That session has already ended.");
+    await change(`/sessions/${id}/end`);
+  },
 };
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   // A web page, through the bridge, may only ask for a check-in.

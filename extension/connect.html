@@ -4,31 +4,37 @@
   <meta name="viewport" content="width=device-width" />
   <title>Connect Your Companion</title>
   <link rel="icon" href="icons/32.png" />
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="style.css" />
+  <script src="theme.js"></script>
   <body class="page">
     <div class="head">
       <img src="icons/128.png" width="52" height="52" alt="" />
       <h1>Connect Your Companion</h1>
     </div>
-    <form>
-      <label>
-        Address
-        <small>What you type to open it, such as http://your-nas:5070</small>
-        <input id="server" autocomplete="off" spellcheck="false" required />
-      </label>
-      <label>
-        Password
-        <small>The APP_TOKEN set on your server. Leave it empty if you didn't set one.</small>
-        <input id="token" type="password" autocomplete="off" />
-      </label>
-      <p id="status" role="status"></p>
-      <div class="btns">
-        <button class="p" id="connect">Connect</button>
-        <button type="button" id="signin" hidden>Sign in on the game's site</button>
-        <button type="button" id="disconnect" hidden>Disconnect</button>
-      </div>
-    </form>
-    <p class="mut">Your browser asks once to allow this address. Your Xbox sign-in stays in this browser, and only your game progress is sent.</p>
+    <section class="panel">
+      <header><h2>Your Companion</h2></header>
+      <form class="in">
+        <label>
+          Address
+          <small>What you type to open it, such as http://your-nas:5070</small>
+          <input id="server" autocomplete="off" spellcheck="false" required />
+        </label>
+        <label>
+          Password
+          <small>The APP_TOKEN set on your server. Leave it empty if you didn't set one.</small>
+          <input id="token" type="password" autocomplete="off" />
+        </label>
+        <p id="status" role="status"></p>
+        <div class="btns">
+          <button class="btn p" id="connect">Connect</button>
+          <button class="btn" type="button" id="signin" hidden>Sign in on the game's site</button>
+          <button class="btn" type="button" id="open" hidden>Open companion</button>
+          <button class="btn" type="button" id="disconnect" hidden>Disconnect</button>
+        </div>
+      </form>
+    </section>
+    <p class="mut">Connecting turns on Sync during sessions, which you can turn off in the extension's popup. Your browser asks once to allow this address. Your Xbox sign-in stays in this browser, and only your game progress is sent.</p>
     <script src="connect.js"></script>
   </body>
 </html>

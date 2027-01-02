@@ -63,18 +63,59 @@ function Paste({ onDone }: { onDone?: () => void }) {
   );
 }
 
-function Helper() {
+/** Whether and how often it syncs by itself. On the Sessions page and in Settings. */
+export function SyncSettings() {
+  const s = settings.value!;
+  return (
+    <>
+      <Switch label="Sync during sessions" about="Also once when a session starts and once when it ends" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
+      <div class="btns">
+        <label class="inline">
+          Every
+          <input
+            class="fld count4"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={1440}
+            required
+            value={s.syncMinutes}
+            onChange={(e) => {
+              // An empty or impossible number goes back to what was saved.
+              const v = Math.round(e.currentTarget.valueAsNumber);
+              if (v >= 1 && v <= 1440) void saveSettings({ syncMinutes: v });
+              else e.currentTarget.value = String(s.syncMinutes);
+            }}
+          />
+          {s.syncMinutes === 1 ? "minute" : "minutes"}
+        </label>
+        <button class="btn" disabled={!state.value!.helper.connected} onClick={() => requestSync()}>
+          Sync now
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function HelperLine() {
   const h = state.value!.helper;
   const s = settings.value!;
   const rest = !s.syncEnabled ? "Off" : state.value!.session ? "Waiting for the next sync" : "Waiting for a session to start";
   const STATES: Record<string, string> = { idle: rest, paused: rest, syncing: "Syncing now", "sign-in": "Sign in needed", error: "Needs attention" };
   return (
+    <p>
+      <b class={h.connected ? "good" : ""}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not connected"}</b>
+      {h.connected && h.message && <span class="mut"> {h.message}</span>}
+      {!h.connected && h.lastSeen && <span class="mut"> Last seen {ago(h.lastSeen, now.value)}</span>}
+    </p>
+  );
+}
+
+function Helper() {
+  const h = state.value!.helper;
+  return (
     <>
-      <p>
-        <b class={h.connected ? "good" : ""}>{h.connected ? (STATES[h.state] ?? "Connected") : "Not connected"}</b>
-        {h.connected && h.message && <span class="mut"> {h.message}</span>}
-        {!h.connected && h.lastSeen && <span class="mut"> Last seen {ago(h.lastSeen, now.value)}</span>}
-      </p>
+      <HelperLine />
       {!h.connected && (
         <>
           <p class="mut">An extension for Edge or Chrome syncs for you while a session is running and your browser is open. It uses the sign-in you already have on the game's site.</p>
@@ -102,35 +143,7 @@ function Helper() {
           <Out href={PROFILE_URL}>Sign in on the game's site</Out>
         </div>
       )}
-      {(h.connected || h.lastSeen) && (
-        <>
-          <Switch label="Sync during sessions" about="Also once when a session starts and once when it ends" on={s.syncEnabled} onChange={(syncEnabled) => saveSettings({ syncEnabled })} />
-          <div class="btns">
-            <label class="inline">
-              Every
-              <input
-                class="fld count4"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={1440}
-                required
-                value={s.syncMinutes}
-                onChange={(e) => {
-                  // An empty or impossible number goes back to what was saved.
-                  const v = Math.round(e.currentTarget.valueAsNumber);
-                  if (v >= 1 && v <= 1440) void saveSettings({ syncMinutes: v });
-                  else e.currentTarget.value = String(s.syncMinutes);
-                }}
-              />
-              {s.syncMinutes === 1 ? "minute" : "minutes"}
-            </label>
-            <button class="btn" disabled={!h.connected} onClick={() => requestSync()}>
-              Sync now
-            </button>
-          </div>
-        </>
-      )}
+      {(h.connected || h.lastSeen) && <SyncSettings />}
     </>
   );
 }

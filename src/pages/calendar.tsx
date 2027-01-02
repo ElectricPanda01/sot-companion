@@ -57,70 +57,77 @@ export function Calendar() {
   return (
     <>
       <div class="head">
-        <h1>{new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h1>
-        <div class="btns">
-          <button class="btn square" aria-label="Previous month" title="Previous month" onClick={() => move(-1)}>
-            <Icon name="left" />
-          </button>
-          <button class="btn" onClick={() => (shown.value = { y: today.getFullYear(), m: today.getMonth() })}>
-            Today
-          </button>
-          <button class="btn square" aria-label="Next month" title="Next month" onClick={() => move(1)}>
-            <Icon name="right" />
-          </button>
-        </div>
+        <h1>Calendar</h1>
         <span class="mut">{source?.lastSuccess ? `Updated ${ago(source.lastSuccess, now.value)}` : (source?.lastError ?? "Not downloaded yet")}</span>
         <button class="btn" disabled={source?.running} onClick={() => act(api("POST", "/refresh/calendar"), "Updating the calendar")}>
           {source?.running ? "Updating" : "Update now"}
         </button>
       </div>
-      {!phone.value && (
-        <div class="month">
-          <div class="wd">
-            {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d) => (
-              <span>{d}</span>
-            ))}
+      <Panel
+        title={new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        class="flush"
+        side={
+          <div class="btns steps3">
+            <button class="btn square" aria-label="Previous month" title="Previous month" onClick={() => move(-1)}>
+              <Icon name="left" />
+            </button>
+            <button class="btn" onClick={() => (shown.value = { y: today.getFullYear(), m: today.getMonth() })}>
+              Today
+            </button>
+            <button class="btn square" aria-label="Next month" title="Next month" onClick={() => move(1)}>
+              <Icon name="right" />
+            </button>
           </div>
-          {weeks.map((w) => (
-            <div class="week" style={{ "--lanes": Math.max(2, w.lanes) }}>
-              {w.days.map((d) => (
-                <div class={`date ${d.getMonth() === m ? "" : "far"} ${d.toDateString() === today.toDateString() ? "today" : ""}`}>
-                  <span class="num">{d.getDate()}</span>
-                </div>
-              ))}
-              {w.bars.map((b) => (
-                <a
-                  href={`#/calendar/${encodeURIComponent(b.id)}`}
-                  title={title(b.id)}
-                  class={`${live(b.id) ? "live" : ""} ${b.opens ? "opens" : ""} ${b.closes ? "closes" : ""}`}
-                  style={{ left: `calc(${(b.from / 7) * 100}% + 3px)`, width: `calc(${((b.to - b.from + 1) / 7) * 100}% - 6px)`, top: `${34 + b.lane * 29}px` }}
-                >
-                  {title(b.id)}
-                </a>
+        }
+      >
+        {!phone.value && (
+          <div class="month">
+            <div class="wd">
+              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d) => (
+                <span>{d}</span>
               ))}
             </div>
-          ))}
-        </div>
-      )}
-      {phone.value &&
-        (month.length ? (
-          <ul class="agenda">
-            {month.map((e) => (
-              <li class={live(e.id) ? "live" : ""}>
-                <a href={`#/calendar/${encodeURIComponent(e.id)}`}>
-                  <b>{e.title}</b>
-                  <span class="mut">
-                    {day(e.start)} to {day(e.end)}
-                  </span>
-                </a>
-              </li>
+            {weeks.map((w) => (
+              <div class="week" style={{ "--lanes": Math.max(2, w.lanes) }}>
+                {w.days.map((d) => (
+                  <div class={`date ${d.getMonth() === m ? "" : "far"} ${d.toDateString() === today.toDateString() ? "today" : ""}`}>
+                    <span class="num">{d.getDate()}</span>
+                  </div>
+                ))}
+                {w.bars.map((b) => (
+                  <a
+                    href={`#/calendar/${encodeURIComponent(b.id)}`}
+                    title={title(b.id)}
+                    class={`${live(b.id) ? "live" : ""} ${b.opens ? "opens" : ""} ${b.closes ? "closes" : ""}`}
+                    style={{ left: `calc(${(b.from / 7) * 100}% + 3px)`, width: `calc(${((b.to - b.from + 1) / 7) * 100}% - 6px)`, top: `${34 + b.lane * 29}px` }}
+                  >
+                    {title(b.id)}
+                  </a>
+                ))}
+              </div>
             ))}
-          </ul>
-        ) : (
-          <Empty>
-            <p>No events listed this month.</p>
-          </Empty>
-        ))}
+          </div>
+        )}
+        {phone.value &&
+          (month.length ? (
+            <ul class="agenda">
+              {month.map((e) => (
+                <li class={live(e.id) ? "live" : ""}>
+                  <a href={`#/calendar/${encodeURIComponent(e.id)}`}>
+                    <b>{e.title}</b>
+                    <span class="mut">
+                      {day(e.start)} to {day(e.end)}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <p>No events listed this month.</p>
+            </Empty>
+          ))}
+      </Panel>
       <Panel title="Gold Rush" class="after">
         <GoldRushLine />
       </Panel>
