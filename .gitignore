@@ -5,3 +5,4 @@ data/
 *.log
 design/
 agent/profile/
+overlay/profile/

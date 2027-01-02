@@ -25,6 +25,8 @@ export const CALENDAR_KEY = env.CALENDAR_KEY || "";
 
 /** The extension's files, offered as a download. */
 export const EXTENSION_DIR = path.resolve("extension");
+/** The program that shows the companion over the game. */
+export const OVERLAY_DIR = path.resolve("overlay");
 
 /** Where the profile is read. Only tests change it. */
 export const GAME_URL = env.GAME_URL || "https://www.seaofthieves.com";

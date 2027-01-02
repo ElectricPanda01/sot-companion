@@ -1,5 +1,6 @@
 import { useSignal } from "@preact/signals";
 import { DEFAULT_LAYOUT } from "../../shared/layout.ts";
+import { BLOCKS } from "../../shared/overlay.ts";
 import { THEMES } from "../../shared/themes.ts";
 import { ago, countdown } from "../../shared/time.ts";
 import type { SourceStatus } from "../../shared/types.ts";
@@ -90,6 +91,69 @@ function AddDevice() {
   );
 }
 
+const KEYS = [
+  ["O", "Show or hide it"], ["L", "Full or one line"], ["M", "Move it"], ["1 to 6", "Start cooking, in the order on the Timers page"],
+  ["X", "Take off the pan closest to burning"], ["S", "Start or stop the stopwatch"],
+];
+/** Getting and starting the overlay program. On a NAS it is a download for the PC, because only that one runs the game. */
+function GetOverlay() {
+  const { here, state: step, error } = state.value!.overlayProgram;
+  const about = !here
+    ? "For the Windows PC you play on. Unzip it there and open start.cmd"
+    : step === "ready"
+      ? "It sits in the system tray, where you can also quit it"
+      : step === "downloading"
+        ? "This can take a few minutes. You can leave this page"
+        : "Needs Electron, a free download of about 160 MB. It takes up about 375 MB in the companion's folder";
+  return (
+    <div class="opt">
+      <span>
+        <b>Overlay program</b>
+        <small>{about}</small>
+        {error && <small class="error">{error}</small>}
+      </span>
+      {!here ? (
+        <a class="btn" href="/api/overlay" download>
+          Download
+        </a>
+      ) : step === "ready" ? (
+        <button class="btn p" onClick={() => act(api("POST", "/overlay/start"), "Overlay starting")}>
+          Start overlay
+        </button>
+      ) : (
+        <button class="btn" disabled={step === "downloading"} onClick={() => act(api("POST", "/overlay/download"))}>
+          {step === "downloading" ? "Downloading" : "Download"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What the overlay program shows over the game. */
+function OverlayPanel() {
+  const { slim, blocks } = settings.value!.overlay;
+  return (
+    <Panel title="Game Overlay">
+      <GetOverlay />
+      <Switch label="One line" about="A thin strip instead of the full column" on={slim} onChange={(v) => saveSettings({ overlay: { slim: v } })} />
+      {BLOCKS.map((b) => (
+        <Switch label={b.name} about={b.about} on={blocks.includes(b.id)} onChange={(v) => saveSettings({ overlay: { blocks: v ? [...blocks, b.id] : blocks.filter((x) => x !== b.id) } })} />
+      ))}
+      <details>
+        <summary>Keys that work in the game</summary>
+        <ul class="lst">
+          {KEYS.map(([key, does]) => (
+            <li>
+              <span>{does}</span>
+              <b>Ctrl+Alt+{key}</b>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Panel>
+  );
+}
+
 function Unmatched() {
   const names = useSignal<string[] | null>(null);
   return (
@@ -138,6 +202,7 @@ export function Settings() {
               <ZonePicker />
             </div>
           </Panel>
+          <OverlayPanel />
           <Panel title="Data">
             {state.value!.sources.map((x) => (
               <Source s={x} />

@@ -1,17 +1,23 @@
 /** App state, kept in signals. The server is the source of truth and pushes a topic name when something changes. */
 import { computed, signal } from "@preact/signals";
+import { NO_TIMERS, type TimerAction, type Timers } from "../shared/timers.ts";
 import type { AppState, EventLog, Item, Session, Settings, Topic } from "../shared/types.ts";
 
 export const state = signal<AppState | null>(null);
 export const items = signal<Item[] | null>(null);
 export const sessions = signal<Session[] | null>(null);
 export const logs = signal<EventLog[] | null>(null);
+/** Burners and the stopwatch. `now` is the server's clock when it answered. */
+export const timers = signal<Timers>(NO_TIMERS);
 export const needsLogin = signal(false);
 export const offline = signal(false);
 
 /** The time, updated every second. Read it in anything that counts. */
 export const now = signal(Date.now());
 setInterval(() => (now.value = Date.now()), 1000);
+
+/** How far this device's clock is behind the server's, which stamps the timers. */
+export const skew = signal(0);
 
 const phoneQuery = matchMedia("(max-width: 860px)");
 export const phone = signal(phoneQuery.matches);
@@ -150,6 +156,15 @@ export const loadItems = loader<Item[]>("/items", items);
 export const loadSessions = loader<Session[]>("/sessions", sessions);
 export const loadLogs = loader<EventLog[]>("/logs", logs);
 
+type TimersAnswer = Timers & { now: number };
+const takeTimers = ({ now: at, ...t }: TimersAnswer) => {
+  skew.value = at - Date.now();
+  timers.value = t;
+};
+const loadTimers = loader<TimersAnswer>("/timers", { get value() { return null; }, set value(v: TimersAnswer | null) { if (v) takeTimers(v); } });
+/** Changes the timers on the server. Shows what went wrong if it can't. */
+export const changeTimer = (a: TimerAction) => act(api<TimersAnswer>("POST", "/timers", a).then(takeTimers));
+
 const quiet = (p: Promise<unknown>) => void p.catch(() => {});
 /** Loads a list the first time a page needs it. After that the stream keeps it current. */
 export const want = {
@@ -162,6 +177,7 @@ let stream: EventSource | null = null;
 export function connect() {
   stream?.close();
   quiet(loadState());
+  quiet(loadTimers());
   const s = (stream = new EventSource("/api/stream"));
   let opened = false;
   s.onopen = () => {
@@ -173,6 +189,7 @@ export function connect() {
   s.onmessage = (e) => {
     const topic = e.data as Topic | "ping";
     if (topic === "state") quiet(loadState());
+    if (topic === "timers") quiet(loadTimers());
     if (topic === "items" && items.peek()) quiet(loadItems());
     if (topic === "sessions" && sessions.peek()) quiet(loadSessions());
     if (topic === "logs" && logs.peek()) quiet(loadLogs());
@@ -194,6 +211,7 @@ document.addEventListener("visibilitychange", () => {
 });
 function refreshAll() {
   quiet(loadState());
+  quiet(loadTimers());
   if (items.peek()) quiet(loadItems());
   if (sessions.peek()) quiet(loadSessions());
   if (logs.peek()) quiet(loadLogs());
@@ -203,10 +221,10 @@ export const settings = computed<Settings | null>(() => state.value?.settings ??
 /** Time zone for Gold Rush hours: TZ on the server if it is set, otherwise the one picked in Settings. */
 export const rushZone = computed(() => state.value?.zone ?? settings.value?.goldRushZone ?? "local");
 /** Shows the change at once, then saves it. A failed save goes back to what the server has. */
-export async function saveSettings(patch: Omit<Partial<Settings>, "layout"> & { layout?: Partial<Settings["layout"]> }) {
+export async function saveSettings(patch: Omit<Partial<Settings>, "layout" | "overlay"> & { layout?: Partial<Settings["layout"]>; overlay?: Partial<Settings["overlay"]> }) {
   const s = state.peek();
   if (!s) return false;
-  state.value = { ...s, settings: { ...s.settings, ...patch, layout: { ...s.settings.layout, ...patch.layout } } };
+  state.value = { ...s, settings: { ...s.settings, ...patch, layout: { ...s.settings.layout, ...patch.layout }, overlay: { ...s.settings.overlay, ...patch.overlay } } };
   const ok = await act(api("PATCH", "/settings", patch));
   if (!ok) quiet(loadState());
   return ok;

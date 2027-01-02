@@ -1,0 +1,51 @@
+/* The overlay, drawn over the game. Plates are nearly solid, because nothing can blur the game behind them. */
+html.overlay, html.overlay body { background: transparent; overflow: hidden; scrollbar-gutter: auto; }
+html.overlay body { user-select: none; cursor: default; }
+.ov { --plate: color-mix(in srgb, var(--deep) 85%, transparent); --edge: color-mix(in srgb, var(--contour) 75%, transparent); --groove: color-mix(in srgb, var(--contour) 65%, var(--deep)); position: fixed; width: 268px; display: grid; gap: 5px; font-size: 14px; line-height: 1.3; }
+.ov .plate, .notice { position: relative; background: var(--plate); border: 1px solid var(--edge); border-radius: 2px; padding: 8px 11px; overflow: hidden; }
+.ov .plate > * { position: relative; }
+.ov .pair { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ov .pair > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov .pair > :last-child { flex: none; }
+.ov b { font-weight: 600; }
+.ov small { font-size: 13px; color: var(--ink-2); }
+.ov small.warn { color: var(--bad); }
+.ov .time { font-size: 17px; }
+.ov img { width: 17px; height: 17px; margin-right: 8px; vertical-align: -3px; }
+.ov .up { color: var(--good); font-size: 14px; }
+.ov .coins { height: 25px; font-size: 16px; }
+.ov .coins:first-child { height: 29px; font-size: 20px; }
+.ov .coins:first-child img { width: 20px; height: 20px; }
+.ov .below { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.ov .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--live); }
+
+/* While Gold Rush is on, its own plate is the timer: it drains over the hour. */
+.ov .goldrush.soon { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.ov .goldrush.soon .time, .ov .goldrush.on b { color: var(--gold); }
+.ov .goldrush.on { border-color: var(--gold); }
+.ov .goldrush .fill { position: absolute; inset: 0 auto 0 0; width: var(--p); background: color-mix(in srgb, var(--gold) 27%, transparent); }
+:root[data-theme="day"] .ov .goldrush b { color: var(--ink); }
+
+/* The lighter end of a pan's bar is where the food is cooked. */
+.ov .pan + .pan, .ov .aim + .aim { margin-top: 9px; }
+.ov .say { display: flex; align-items: baseline; gap: 7px; }
+.ov .zone { position: relative; height: 5px; margin-top: 5px; background: var(--groove); overflow: hidden; }
+.ov .zone i { position: absolute; inset: 0 0 0 auto; width: var(--z); background: color-mix(in srgb, var(--good) 40%, transparent); }
+.ov .zone u { position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--ink-2); }
+.ov .pan.serve .zone u { background: var(--good); }
+.ov .pan.serve .time { color: var(--good); }
+.ov .pan.late .zone u { background: var(--bad); }
+.ov .pan.late .time, .ov .pan.late small { color: var(--bad); }
+
+.ov.slim { width: max-content; display: flex; font-size: 15px; }
+.ov.slim .plate { display: flex; align-items: center; gap: 8px; padding: 6px 11px; white-space: nowrap; }
+.ov.slim .plate.pan { margin: 0; }
+.ov.slim img { margin: 0; }
+.ov.slim .time, .ov.slim .up { font-size: 15px; }
+
+.ov.moving { outline: 2px dashed var(--buff); outline-offset: 6px; cursor: move; touch-action: none; }
+.mover { position: fixed; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: var(--deep); border: 1px solid var(--buff); border-radius: 2px; }
+
+.notice { --plate: color-mix(in srgb, var(--deep) 93%, transparent); --edge: var(--gold); position: fixed; left: 50%; top: 96px; translate: -50% 0; min-width: 360px; padding: 13px 22px; text-align: center; }
+.notice b { display: block; font-size: 22px; font-weight: 650; line-height: 1.25; color: var(--gold); }
+:root[data-theme="day"] .notice b { color: var(--ink); }

@@ -2,8 +2,9 @@
 import { useSignal } from "@preact/signals";
 import { CREWS, FOODS, WORLD_EVENTS } from "../../shared/facts.ts";
 import { stopwatchText } from "../../shared/time.ts";
-import { act, api, logs, now, saveSettings, settings, state, want } from "../store.ts";
-import { cookNext, freeBurner, type Pan, pans, panView, recook, resetWatch, takeOff, togglePan, toggleWatch, watch, watchForm, watchSeconds } from "../timers.ts";
+import { type Pan, panView } from "../../shared/timers.ts";
+import { act, api, logs, saveSettings, settings, state, want } from "../store.ts";
+import { cookNext, freeBurner, pans, recook, resetWatch, serverNow, setWatch, takeOff, togglePan, toggleWatch, typedEvent, watch, watchNotes, watchSeconds } from "../timers.ts";
 import { Seg } from "./bits.tsx";
 import { Icon } from "./icons.tsx";
 
@@ -34,8 +35,8 @@ export function Foods({ keys }: { keys?: boolean }) {
   );
 }
 
-function view(p: Pan) {
-  const v = panView(p, now.value);
+export function view(p: Pan) {
+  const v = panView(p, serverNow.value);
   const burning = v.stage === "cooked" || v.toCook === null;
   return {
     ...v,
@@ -123,27 +124,40 @@ export const CookingFly = () => (
 );
 
 const OTHER = "other";
+const LISTED = new Set(WORLD_EVENTS.flatMap((g) => g.names));
+let typing = 0;
 /** Pick an event, time it, and see how it compares with the best run by the same crew size. */
 export function Stopwatch({ short }: { short?: boolean }) {
   want.logs();
-  const f = watchForm.value;
-  const set = (patch: Partial<typeof f>) => (watchForm.value = { ...watchForm.peek(), ...patch });
-  const event = f.event === OTHER ? f.other.trim() : f.event;
+  const { crew } = watch.value;
+  const typed = typedEvent.value;
+  const event = (typed ?? watch.value.event).trim();
+  const own = typed !== null || (event !== "" && !LISTED.has(event));
+  const pick = (v: string) => {
+    clearTimeout(typing);
+    typedEvent.value = v === OTHER ? "" : null;
+    setWatch({ event: v === OTHER ? "" : v });
+  };
+  const type = (v: string) => {
+    typedEvent.value = v;
+    clearTimeout(typing);
+    typing = window.setTimeout(() => setWatch({ event: v.trim() }), 500);
+  };
   const running = watch.value.since !== null;
   const seconds = Math.floor(watchSeconds.value);
-  const runs = (logs.value ?? []).filter((l) => l.event === event && l.crew === f.crew);
+  const runs = (logs.value ?? []).filter((l) => l.event === event && l.crew === crew);
   const best = runs.length ? Math.min(...runs.map((l) => l.seconds)) : 0;
   const over = best > 0 && seconds > best;
   const save = async () => {
-    if (watch.peek().since !== null) toggleWatch();
-    if (await act(api("POST", "/logs", { event, crew: f.crew, seconds: Math.floor(watchSeconds.peek()), notes: f.notes }), best && seconds < best ? "Saved. That's your new best" : "Time saved")) {
-      resetWatch();
-      set({ notes: "" });
+    if (watch.peek().since !== null && !(await toggleWatch())) return;
+    if (await act(api("POST", "/logs", { event, crew, seconds: Math.floor(watchSeconds.peek()), notes: watchNotes.peek() }), best && seconds < best ? "Saved. That's your new best" : "Time saved")) {
+      void resetWatch();
+      watchNotes.value = "";
     }
   };
   return (
     <div class="form watch">
-      <select class="fld" aria-label="Event" value={f.event} onChange={(e) => set({ event: e.currentTarget.value })}>
+      <select class="fld" aria-label="Event" value={own ? OTHER : event} onChange={(e) => pick(e.currentTarget.value)}>
         <option value="">Choose an event</option>
         {WORLD_EVENTS.map((g) => (
           <optgroup label={g.group}>
@@ -154,8 +168,8 @@ export function Stopwatch({ short }: { short?: boolean }) {
         ))}
         <option value={OTHER}>Something else</option>
       </select>
-      {f.event === OTHER && <input class="fld" aria-label="Event name" placeholder="Event name" maxLength={120} value={f.other} onInput={(e) => set({ other: e.currentTarget.value })} />}
-      <Seg label="Crew size" value={f.crew} options={CREWS.map((label, k) => ({ value: k + 1, label: short ? label.replace(" Sloop", "") : label }))} onPick={(crew) => set({ crew })} />
+      {own && <input class="fld" aria-label="Event name" placeholder="Event name" maxLength={120} value={typed ?? event} onInput={(e) => type(e.currentTarget.value)} />}
+      <Seg label="Crew size" value={crew} options={CREWS.map((label, k) => ({ value: k + 1, label: short ? label.replace(" Sloop", "") : label }))} onPick={(crew) => setWatch({ crew })} />
       <div class="clock">
         <b class={`num ${running ? "run" : ""}`}>{stopwatchText(watchSeconds.value)}</b>
         <div class="btns">
@@ -178,7 +192,7 @@ export function Stopwatch({ short }: { short?: boolean }) {
         </div>
       )}
       <div class="inline">
-        <input class="fld" aria-label="Notes" placeholder="Notes" value={f.notes} onInput={(e) => set({ notes: e.currentTarget.value })} />
+        <input class="fld" aria-label="Notes" placeholder="Notes" value={watchNotes.value} onInput={(e) => (watchNotes.value = e.currentTarget.value)} />
         <button class="btn" disabled={!event || seconds < 1} title={event ? "" : "Choose an event first"} onClick={save}>
           Save time
         </button>

@@ -10,15 +10,17 @@ import { compress } from "hono/compress";
 import { getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
+import { changeTimers, NO_TIMERS, TimerError, type Timers } from "../shared/timers.ts";
 import type { AppState, EventLog, Goal } from "../shared/types.ts";
 import { backupTo } from "./backup.ts";
 import { signOut } from "./browser.ts";
 import { publish, subscribe } from "./bus.ts";
 import { readEvents, refreshCalendar } from "./calendar.ts";
 import { refreshCatalog } from "./catalog.ts";
-import { APP_TOKEN, BACKUP_DIR, BROWSER, CLIENT_DIR, errorText, EXTENSION_DIR, log, MAX_UPLOAD, MEDIA_DIR, TIME_ZONE } from "./config.ts";
+import { APP_TOKEN, BACKUP_DIR, BROWSER, CLIENT_DIR, errorText, EXTENSION_DIR, log, MAX_UPLOAD, MEDIA_DIR, OVERLAY_DIR, TIME_ZONE } from "./config.ts";
 import { all, get, readKv, run, tx, writeKv } from "./db.ts";
 import { heartbeat, helperStatus, requestSync } from "./helper.ts";
+import { downloadOverlay, OverlayError, overlayProgram, startOverlay } from "./overlay.ts";
 import { importProfile, ImportError, readCompanies, readItem, readItems, readPins, readProfile } from "./profile.ts";
 import { activeSession, addMedia, deleteMedia, deleteSession, endSession, patchSession, readSessions, SessionError, startSession } from "./sessions.ts";
 import { patchSettings, readSettings } from "./settings.ts";
@@ -60,6 +62,7 @@ function state(): AppState {
     sources: sourceStatuses(),
     helper: helperStatus(),
     canBrowse: !!BROWSER,
+    overlayProgram: overlayProgram(),
     itemsVersion: readKv("itemsVersion", 0),
     totals: get<AppState["totals"]>("SELECT coalesce(sum(completed), 0) done, count(*) total FROM items WHERE kind = 'commendation'")!,
     zone: TIME_ZONE,
@@ -71,7 +74,7 @@ export const app = new Hono();
 
 app.onError((e, c) => {
   if (e instanceof HTTPException) return c.json({ error: e.message }, e.status);
-  if (e instanceof SessionError || e instanceof ImportError) return c.json({ error: e.message }, 400);
+  if (e instanceof SessionError || e instanceof ImportError || e instanceof TimerError || e instanceof OverlayError) return c.json({ error: e.message }, 400);
   log("server", `${c.req.method} ${c.req.path}: ${e.stack ?? errorText(e)}`);
   return c.json({ error: "Something went wrong on the server. Its log has the details." }, 500);
 });
@@ -129,9 +132,10 @@ for (const path of ["/api/*", "/media/*"])
     await next();
   });
 
+const newPairing = () => (pairing = { code: String(crypto.randomInt(1_000_000)).padStart(6, "0"), until: Date.now() + 600_000, tries: 0 });
 app.post("/api/pair", (c) => {
   if (!APP_TOKEN) throw new HTTPException(400, { message: "No password is set here, so other devices don't need a code." });
-  pairing = { code: String(crypto.randomInt(1_000_000)).padStart(6, "0"), until: Date.now() + 600_000, tries: 0 };
+  const pairing = newPairing();
   return c.json({ code: pairing.code, until: new Date(pairing.until).toISOString() });
 });
 
@@ -275,6 +279,16 @@ app.delete("/api/media/:id", (c) => {
   return ok(c);
 });
 
+/** `now` lets each device correct for its own clock. */
+const timers = () => ({ now: Date.now(), ...readKv<Timers>("timers", NO_TIMERS) });
+app.get("/api/timers", (c) => c.json(timers()));
+app.post("/api/timers", async (c) => {
+  const action = await body(c);
+  writeKv("timers", changeTimers(readKv("timers", NO_TIMERS), action, Date.now()));
+  publish("timers");
+  return c.json(timers());
+});
+
 app.get("/api/logs", (c) => c.json(all<EventLog>("SELECT * FROM event_logs ORDER BY at DESC")));
 app.post("/api/logs", async (c) => {
   const l = await body(c);
@@ -322,6 +336,24 @@ app.get("/api/extension", (c) => {
   return c.body(new Uint8Array(zipFolder(EXTENSION_DIR, "sot-companion-extension")));
 });
 
+app.get("/api/overlay", (c) => {
+  c.header("Content-Type", "application/zip");
+  c.header("Content-Disposition", 'attachment; filename="sot-companion-overlay.zip"');
+  c.header("Cache-Control", "no-store");
+  return c.body(new Uint8Array(zipFolder(OVERLAY_DIR, "sot-companion-overlay", ["node_modules", "profile"])));
+});
+app.post("/api/overlay/download", (c) => {
+  downloadOverlay();
+  return ok(c);
+});
+/** The overlay opens the companion at the address this page is open at. */
+app.post("/api/overlay/start", (c) => {
+  const origin = c.req.header("origin") ?? "";
+  if (!/^https?:\/\/[\w.:[\]-]+$/.test(origin)) throw new HTTPException(400, { message: "Start the overlay from the Settings page." });
+  startOverlay(origin, APP_TOKEN ? newPairing().code : "");
+  return ok(c);
+});
+
 app.get("/api/backup", (c) => {
   const file = path.join(BACKUP_DIR, "download.db");
   backupTo(file);
@@ -346,4 +378,6 @@ app.use("/assets/*", compress(), async (c, next) => {
 });
 // The bookmarklet opens this address; the same page then shows the receiving screen.
 app.get("/receive", serveStatic({ root: CLIENT_DIR, path: "index.html" }));
+// The overlay program shows this one over the game.
+app.get("/over-game", serveStatic({ root: CLIENT_DIR, path: "index.html" }));
 app.use(serveStatic({ root: CLIENT_DIR }));

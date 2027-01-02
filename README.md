@@ -49,6 +49,10 @@ Under Settings, Sync:
 
 Session totals come from comparing syncs. The extension, the hidden browser and the helper sync at the start and end of a session by themselves. With the bookmark or by hand, do it yourself before you start and before you end.
 
+## Show It Over the Game
+
+A small Windows program puts your money, Gold Rush, cooking pans, stopwatch and more on top of the game. Choose what it shows under Settings, Game Overlay. See [overlay/README.md](overlay/README.md).
+
 ## Event Calendar
 
 Events come from Rare Thief's public Google calendar. `CALENDAR_ID` and `CALENDAR_KEY` are the two `RARE_THIEF_CALENDAR_*` values from the old app's `server/config.ts`.
@@ -75,7 +79,7 @@ npm run typecheck
 npm test
 ```
 
-`server/` is the API (Hono and SQLite), `shared/` is logic used by both sides, `src/` is the interface (Preact). The dev server opens at `http://localhost:5173`.
+`server/` is the API (Hono and SQLite), `shared/` is logic used by both sides, `src/` is the interface (Preact). `overlay/` is the Windows program that shows `src/overlay.tsx` over the game. The dev server opens at `http://localhost:5173`.
 
 ## Credits
 

@@ -8,3 +8,5 @@ agent
 *.md
 !public/emblems/SOURCES.md
 *.log
+overlay/node_modules
+overlay/profile

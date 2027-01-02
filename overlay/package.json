@@ -1,0 +1,10 @@
+{
+  "name": "sot-companion-overlay",
+  "productName": "Companion Overlay",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "45.8.3" }
+}

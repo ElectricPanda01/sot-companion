@@ -44,6 +44,30 @@ test("imports a profile and serves its commendations", async () => {
   assert.equal((await call("GET", "/items/nothing")).status, 404);
 });
 
+test("timers are shared, and a refused action changes nothing", async () => {
+  const before = Date.now();
+  const first = await call("POST", "/timers", { do: "cook", food: "fish", by: "a" });
+  assert.equal(first.body.pans[0].food, "fish");
+  assert.ok(first.body.pans[0].since >= before && first.body.now >= first.body.pans[0].since, "stamped by the server");
+  assert.equal((await call("POST", "/timers", { do: "pause", k: 3 })).status, 400);
+  assert.deepEqual((await call("GET", "/timers")).body.pans, first.body.pans);
+  await call("POST", "/timers", { do: "off" });
+  assert.deepEqual((await call("GET", "/timers")).body.pans, [null, null, null, null]);
+});
+
+test("the overlay download leaves out Electron and the sign-in, and only Settings can start it", async () => {
+  const zip = Buffer.from(await (await app.request("/api/overlay")).arrayBuffer()).toString("latin1");
+  assert.ok(zip.includes("sot-companion-overlay/main.mjs") && zip.includes("sot-companion-overlay/start.cmd"));
+  assert.ok(!zip.includes("sot-companion-overlay/node_modules/") && !zip.includes("sot-companion-overlay/profile/"));
+  assert.equal((await call("POST", "/overlay/start")).status, 400);
+});
+
+test("overlay settings are saved one at a time", async () => {
+  await call("PATCH", "/settings", { overlay: { blocks: ["rush", "money"] } });
+  const s = await call("PATCH", "/settings", { overlay: { slim: true } });
+  assert.deepEqual(s.body.overlay, { slim: true, blocks: ["money", "rush"] });
+});
+
 test("a section missing from a later sync keeps its last copy", async () => {
   const { achievements: _gone, ...rest } = pirate(1500);
   await call("POST", "/import", rest);

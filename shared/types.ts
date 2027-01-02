@@ -1,4 +1,5 @@
 import type { Layout } from "./layout.ts";
+import type { OverlaySettings } from "./overlay.ts";
 
 export interface GradeStep { grade: number; need: number; unit: string }
 export interface Reward { name: string; type: string; image?: string; link?: string }
@@ -146,6 +147,9 @@ export interface SourceStatus {
 
 export interface HelperStatus { connected: boolean; state: string; message: string; lastSeen: string | null }
 
+/** The overlay program. `here` when the companion can download and start it on its own computer. */
+export interface OverlayProgram { here: boolean; state: "missing" | "downloading" | "ready"; error: string }
+
 export interface Settings {
   theme: string;
   goldRushZone: string;
@@ -157,6 +161,7 @@ export interface Settings {
   mute: boolean;
   quickAccess: boolean;
   layout: Layout;
+  overlay: OverlaySettings;
   /** Trading companies in the player's own order. Empty: unfinished ones first. */
   companyOrder: string[];
   ledger: { status: "open" | "done" | "all"; kinds: string[]; sort: string };
@@ -175,6 +180,7 @@ export interface AppState {
   helper: HelperStatus;
   /** Whether the companion runs on a computer where it can use a hidden browser. */
   canBrowse: boolean;
+  overlayProgram: OverlayProgram;
   itemsVersion: number;
   /** Commendations only. */
   totals: { done: number; total: number };
@@ -185,4 +191,4 @@ export interface AppState {
 }
 
 /** What changed, pushed to open browsers so they only refetch when needed. */
-export type Topic = "state" | "items" | "sessions" | "logs";
+export type Topic = "state" | "items" | "sessions" | "logs" | "timers";

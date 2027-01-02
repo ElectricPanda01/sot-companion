@@ -1,4 +1,4 @@
-/** Packs a folder into a zip file, for the extension download. */
+/** Packs a folder into a zip file, for the extension and overlay downloads. */
 import fs from "node:fs";
 import path from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
@@ -6,9 +6,12 @@ import { crc32, deflateRawSync } from "node:zlib";
 /** 1 January 2026. A fixed date gives the same file for the same contents. */
 const DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
-export function zipFolder(dir: string, top: string): Buffer {
+/** `skip` names folders right inside `dir` to leave out. */
+export function zipFolder(dir: string, top: string, skip: string[] = []): Buffer {
   const names = fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((f) => !skip.includes(f.name))
+    .flatMap((f) => (f.isDirectory() ? fs.readdirSync(path.join(dir, f.name), { recursive: true, withFileTypes: true }) : [f]))
     .filter((f) => f.isFile())
     .map((f) => path.relative(dir, path.join(f.parentPath, f.name)))
     .sort();

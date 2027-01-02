@@ -11,6 +11,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=5070 DATA_DIR=/app/data OLD_DATA_DIR=/app/data
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/extension ./extension
+COPY --from=build /app/overlay ./overlay
 RUN mkdir data && chown node:node data
 USER node
 EXPOSE 5070
